@@ -111,9 +111,9 @@ export function AppSidebar() {
                     </text>
 
                     <text x="40" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">EC</text>
-                    <text x="215" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
-                    <text x="255" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">PT</text>
-                    <text x="415" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
+                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
+                    <text x="235" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">PT</text>
+                    <text x="395" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
 
                     <text 
                         x="40" 

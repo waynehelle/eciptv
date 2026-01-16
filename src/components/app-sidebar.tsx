@@ -72,20 +72,20 @@ export function AppSidebar() {
           <svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" height="40">
             <defs>
               <linearGradient id="glossyGreen" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#2ecc71" stop-opacity="1"/>
-                <stop offset="100%" stop-color="#27ae60" stop-opacity="1"/>
+                <stop offset="0%" stopColor="#2ecc71" stopOpacity="1"/>
+                <stop offset="100%" stopColor="#27ae60" stopOpacity="1"/>
               </linearGradient>
               <linearGradient id="glossySilver" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ecf0f1" />
-                <stop offset="100%" stop-color="#bdc3c7" />
+                <stop offset="0%" stopColor="#ecf0f1" />
+                <stop offset="100%" stopColor="#bdc3c7" />
               </linearGradient>
               <linearGradient id="glossyGold" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#f1c40f" />
-                <stop offset="100%" stop-color="#f39c12" />
+                <stop offset="0%" stopColor="#f1c40f" />
+                <stop offset="100%" stopColor="#f39c12" />
               </linearGradient>
               <linearGradient id="glossyRed" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#e74c3c" />
-                <stop offset="100%" stop-color="#c0392b" />
+                <stop offset="0%" stopColor="#e74c3c" />
+                <stop offset="100%" stopColor="#c0392b" />
               </linearGradient>
             </defs>
             <text x="20" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyGreen)">EC</text>

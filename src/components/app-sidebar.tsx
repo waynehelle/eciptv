@@ -69,30 +69,7 @@ export function AppSidebar() {
     <>
       <SidebarHeader className="p-4">
         <div className="flex items-center justify-center">
-          <svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" height="40">
-            <defs>
-              <linearGradient id="glossyGreen" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2ecc71" stopOpacity="1"/>
-                <stop offset="100%" stopColor="#27ae60" stopOpacity="1"/>
-              </linearGradient>
-              <linearGradient id="glossySilver" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#ecf0f1" />
-                <stop offset="100%" stopColor="#bdc3c7" />
-              </linearGradient>
-              <linearGradient id="glossyGold" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#f1c40f" />
-                <stop offset="100%" stopColor="#f39c12" />
-              </linearGradient>
-              <linearGradient id="glossyRed" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#e74c3c" />
-                <stop offset="100%" stopColor="#c0392b" />
-              </linearGradient>
-            </defs>
-            <text x="20" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyGreen)">EC</text>
-            <text x="165" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossySilver)">I</text>
-            <text x="200" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyGold)">PT</text>
-            <text x="360" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyRed)">V</text>
-          </svg>
+            <h1 className="font-headline text-2xl font-bold">ECIPTV</h1>
         </div>
       </SidebarHeader>
       <Separator className="bg-sidebar-border" />
@@ -100,7 +77,7 @@ export function AppSidebar() {
         <SidebarMenu>
           {menuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
-              <Link href={item.href} passHref>
+              <Link href={item.href}>
                 <SidebarMenuButton
                   isActive={pathname === item.href}
                   tooltip={item.label}

@@ -69,7 +69,64 @@ export function AppSidebar() {
     <>
       <SidebarHeader className="p-4">
         <div className="flex items-center justify-center">
-            <h1 className="font-headline text-2xl font-bold">ECIPTV</h1>
+            <svg width="180" height="45" viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="glossyGreen" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#2ecc71" />
+                        <stop offset="100%" stopColor="#27ae60" />
+                    </linearGradient>
+                    <linearGradient id="glossySilver" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#ecf0f1" />
+                        <stop offset="100%" stopColor="#bdc3c7" />
+                    </linearGradient>
+                    <linearGradient id="glossyGold" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#f1c40f" />
+                        <stop offset="100%" stopColor="#f39c12" />
+                    </linearGradient>
+                    <linearGradient id="glossyRed" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#e74c3c" />
+                        <stop offset="100%" stopColor="#c0392b" />
+                    </linearGradient>
+                    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="white" stopOpacity="0.6"/>
+                        <stop offset="40%" stopColor="white" stopOpacity="0.6"/>
+                        <stop offset="50%" stopColor="white" stopOpacity="0.1"/>
+                        <stop offset="100%" stopColor="transparent" stopOpacity="0.1"/>
+                    </linearGradient>
+                </defs>
+
+                <g transform="skewX(-12)">
+                    <text 
+                        x="40" 
+                        y="115" 
+                        fontFamily="Arial Black, Gadget, sans-serif" 
+                        fontSize="100" 
+                        fontWeight="900" 
+                        stroke="black" 
+                        strokeWidth="20" 
+                        strokeLinejoin="round" 
+                        fill="black"
+                    >
+                        ECIPTV
+                    </text>
+
+                    <text x="40" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">EC</text>
+                    <text x="215" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
+                    <text x="255" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">PT</text>
+                    <text x="415" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
+
+                    <text 
+                        x="40" 
+                        y="115" 
+                        fontFamily="Arial Black, Gadget, sans-serif" 
+                        fontSize="100" 
+                        fontWeight="900" 
+                        fill="url(#gloss)"
+                    >
+                        ECIPTV
+                    </text>
+                </g>
+            </svg>
         </div>
       </SidebarHeader>
       <Separator className="bg-sidebar-border" />

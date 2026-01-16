@@ -96,23 +96,42 @@ export function AppSidebar() {
                 </defs>
 
                 <g transform="skewX(-12)">
-                    {/* Stroke/Black Background Layer */}
-                    <text x="0" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">EC</text>
-                    <text x="155" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">I</text>
-                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">PT</text>
-                    <text x="355" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">V</text>
-                    
-                    {/* Color Layer */}
-                    <text x="0" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">EC</text>
-                    <text x="155" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
-                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">PT</text>
-                    <text x="355" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
-
-                    {/* Gloss Layer */}
-                    <text x="0" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">EC</text>
-                    <text x="155" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">I</text>
-                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">PT</text>
-                    <text x="355" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">V</text>
+                    {/* E */}
+                    <g>
+                        <text x="20" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">E</text>
+                        <text x="20" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">E</text>
+                        <text x="20" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">E</text>
+                    </g>
+                    {/* C */}
+                    <g>
+                        <text x="85" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">C</text>
+                        <text x="85" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">C</text>
+                        <text x="85" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">C</text>
+                    </g>
+                    {/* I */}
+                    <g>
+                        <text x="150" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">I</text>
+                        <text x="150" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
+                        <text x="150" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">I</text>
+                    </g>
+                    {/* P */}
+                    <g>
+                        <text x="180" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">P</text>
+                        <text x="180" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">P</text>
+                        <text x="180" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">P</text>
+                    </g>
+                    {/* T */}
+                    <g>
+                        <text x="245" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">T</text>
+                        <text x="245" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">T</text>
+                        <text x="245" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">T</text>
+                    </g>
+                    {/* V */}
+                    <g>
+                        <text x="310" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">V</text>
+                        <text x="310" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
+                        <text x="310" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">V</text>
+                    </g>
                 </g>
             </svg>
         </div>

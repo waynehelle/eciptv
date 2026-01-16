@@ -1,3 +1,52 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "movie-1",
+      "description": "Abstract sci-fi movie poster",
+      "imageUrl": "https://images.unsplash.com/photo-1543083115-638c32cd3d58?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMHNjaS1maXxlbnwwfHx8fDE3Njg1MDk5OTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "abstract sci-fi"
+    },
+    {
+      "id": "movie-2",
+      "description": "Movie poster for a thriller",
+      "imageUrl": "https://images.unsplash.com/photo-1559406041-c7d2b2e98690?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8ZGFyayUyMGFsbGV5fGVufDB8fHx8MTc2ODU1NzIyOHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "dark alley"
+    },
+    {
+      "id": "movie-3",
+      "description": "Movie poster for a romantic comedy",
+      "imageUrl": "https://images.unsplash.com/photo-1541679368093-5c967ac6de11?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxoYXBweSUyMGNvdXBsZXxlbnwwfHx8fDE3Njg1MzM0MTR8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "happy couple"
+    },
+    {
+      "id": "movie-4",
+      "description": "Movie poster for a fantasy adventure",
+      "imageUrl": "https://images.unsplash.com/photo-1432958576632-8a39f6b97dc7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxmYW50YXN5JTIwbGFuZHNjYXBlfGVufDB8fHx8MTc2ODUyOTMxM3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "fantasy landscape"
+    },
+    {
+      "id": "show-1",
+      "description": "Show poster for a crime drama",
+      "imageUrl": "https://images.unsplash.com/photo-1756207419491-2e7cd1251eb0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxkZXRlY3RpdmUlMjBvZmZpY2V8ZW58MHx8fHwxNzY4NTk5OTcxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "detective office"
+    },
+    {
+      "id": "show-2",
+      "description": "Show poster for a family sitcom",
+      "imageUrl": "https://images.unsplash.com/photo-1704040686433-b1c45e9f4104?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxmYW1pbHklMjBsaXZpbmdyb29tfGVufDB8fHx8MTc2ODQ5OTcxOXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "family livingroom"
+    },
+    {
+      "id": "channel-1",
+      "description": "Logo for a news channel",
+      "imageUrl": "https://images.unsplash.com/photo-1663124178598-71717cdea439?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxuZXdzJTIwbG9nb3xlbnwwfHx8fDE3Njg1NjgzMTh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "news logo"
+    },
+    {
+      "id": "channel-2",
+      "description": "Logo for a sports channel",
+      "imageUrl": "https://images.unsplash.com/photo-1760037034804-2dce280659e2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxzcG9ydHMlMjBsb2dvfGVufDB8fHx8MTc2ODU2MDA3NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "sports logo"
+    }
+  ]
 }

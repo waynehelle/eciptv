@@ -7,8 +7,8 @@ import { Header } from '@/components/header';
 import { Toaster } from '@/components/ui/toaster';
 
 export const metadata: Metadata = {
-  title: 'StreamWeaver Admin',
-  description: 'Admin panel for StreamWeaver IPTV service.',
+  title: 'ECIPTV Admin',
+  description: 'Admin panel for ECIPTV service.',
 };
 
 export default function RootLayout({

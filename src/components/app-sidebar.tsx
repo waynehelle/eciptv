@@ -62,37 +62,25 @@ export function AppSidebar() {
   return (
     <>
       <SidebarHeader className="p-4">
-        <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                <svg
-                    className="w-5 h-5 text-primary-foreground"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                >
-                    <path
-                    d="M12 2L2 7V17L12 22L22 17V7L12 2Z"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    />
-                    <path
-                    d="M2 7L12 12L22 7"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    />
-                    <path
-                    d="M12 22V12"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    />
-                </svg>
-            </div>
-            <h1 className="font-headline text-lg font-semibold text-foreground">
-                StreamWeaver
-            </h1>
+        <div className="flex items-center justify-center">
+          <svg viewBox="0 0 210 40" xmlns="http://www.w3.org/2000/svg" height="28">
+            <text
+                fontFamily="Poppins, sans-serif"
+                fontSize="38"
+                fontWeight="bold"
+                fontStyle="italic"
+                x="0"
+                y="32"
+                stroke="#000"
+                strokeWidth="1"
+                paintOrder="stroke"
+            >
+                <tspan fill="#00a651">EC</tspan>
+                <tspan fill="#D8D8D8">I</tspan>
+                <tspan fill="#fdb913">PT</tspan>
+                <tspan fill="#ed1c24">V</tspan>
+            </text>
+          </svg>
         </div>
       </SidebarHeader>
       <Separator className="bg-sidebar-border" />

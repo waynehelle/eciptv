@@ -31,6 +31,7 @@ export type OriginalGroup = {
   id: string;
   title: string;
   sourceId: string;
+  kind: 'tv' | 'movie' | 'show';
 };
 
 export type CustomGroup = {

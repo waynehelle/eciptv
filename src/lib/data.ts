@@ -19,12 +19,12 @@ export const playlists: PlaylistSource[] = [
 ];
 
 export const originalGroups: OriginalGroup[] = [
-    { id: 'og_1', title: 'UK News', sourceId: 'pl_1' },
-    { id: 'og_2', title: 'USA Entertainment', sourceId: 'pl_1' },
-    { id: 'og_3', title: 'Action Movies', sourceId: 'pl_1' },
-    { id: 'og_4', title: 'Comedy Movies', sourceId: 'pl_1' },
-    { id: 'og_5', title: 'Cartoons', sourceId: 'pl_1' },
-    { id: 'og_6', title: 'Kids Shows', sourceId: 'pl_1' },
+    { id: 'og_1', title: 'UK News', sourceId: 'pl_1', kind: 'tv' },
+    { id: 'og_2', title: 'USA Entertainment', sourceId: 'pl_1', kind: 'tv' },
+    { id: 'og_3', title: 'Action Movies', sourceId: 'pl_1', kind: 'movie' },
+    { id: 'og_4', title: 'Comedy Movies', sourceId: 'pl_1', kind: 'movie' },
+    { id: 'og_5', title: 'Cartoons', sourceId: 'pl_1', kind: 'show' },
+    { id: 'og_6', title: 'Kids Shows', sourceId: 'pl_1', kind: 'show' },
 ];
 
 export const ageRatings: AgeRating[] = ['JUNIOR', 'TODDLER', 'KIDS', 'TEEN', 'ADULT'];

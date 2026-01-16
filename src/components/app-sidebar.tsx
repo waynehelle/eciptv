@@ -96,35 +96,23 @@ export function AppSidebar() {
                 </defs>
 
                 <g transform="skewX(-12)">
-                    <text 
-                        x="40" 
-                        y="115" 
-                        fontFamily="Arial Black, Gadget, sans-serif" 
-                        fontSize="100" 
-                        fontWeight="900" 
-                        stroke="black" 
-                        strokeWidth="20" 
-                        strokeLinejoin="round" 
-                        fill="black"
-                    >
-                        ECIPTV
-                    </text>
+                    {/* Stroke/Black Background Layer */}
+                    <text x="0" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">EC</text>
+                    <text x="155" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">I</text>
+                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">PT</text>
+                    <text x="355" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" stroke="black" strokeWidth="20" strokeLinejoin="round" fill="black">V</text>
+                    
+                    {/* Color Layer */}
+                    <text x="0" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">EC</text>
+                    <text x="155" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
+                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">PT</text>
+                    <text x="355" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
 
-                    <text x="40" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGreen)">EC</text>
-                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossySilver)">I</text>
-                    <text x="235" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyGold)">PT</text>
-                    <text x="395" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#glossyRed)">V</text>
-
-                    <text 
-                        x="40" 
-                        y="115" 
-                        fontFamily="Arial Black, Gadget, sans-serif" 
-                        fontSize="100" 
-                        fontWeight="900" 
-                        fill="url(#gloss)"
-                    >
-                        ECIPTV
-                    </text>
+                    {/* Gloss Layer */}
+                    <text x="0" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">EC</text>
+                    <text x="155" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">I</text>
+                    <text x="195" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">PT</text>
+                    <text x="355" y="115" fontFamily="Arial Black, Gadget, sans-serif" fontSize="100" fontWeight="900" fill="url(#gloss)">V</text>
                 </g>
             </svg>
         </div>

@@ -17,6 +17,7 @@ import {
   CircleUser,
   Group,
   Sparkles,
+  LayoutList,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -33,6 +34,11 @@ const menuItems = [
     href: '/playlists',
     label: 'Playlists',
     icon: ListVideo,
+  },
+  {
+    href: '/content',
+    label: 'Content',
+    icon: LayoutList,
   },
   {
     href: '/groups',
@@ -63,23 +69,29 @@ export function AppSidebar() {
     <>
       <SidebarHeader className="p-4">
         <div className="flex items-center justify-center">
-          <svg viewBox="0 0 210 40" xmlns="http://www.w3.org/2000/svg" height="28">
-            <text
-                fontFamily="Poppins, sans-serif"
-                fontSize="38"
-                fontWeight="bold"
-                fontStyle="italic"
-                x="0"
-                y="32"
-                stroke="#000"
-                strokeWidth="1"
-                paintOrder="stroke"
-            >
-                <tspan fill="#00a651">EC</tspan>
-                <tspan fill="#D8D8D8">I</tspan>
-                <tspan fill="#fdb913">PT</tspan>
-                <tspan fill="#ed1c24">V</tspan>
-            </text>
+          <svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg" height="40">
+            <defs>
+              <linearGradient id="glossyGreen" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2ecc71" stop-opacity="1"/>
+                <stop offset="100%" stop-color="#27ae60" stop-opacity="1"/>
+              </linearGradient>
+              <linearGradient id="glossySilver" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ecf0f1" />
+                <stop offset="100%" stop-color="#bdc3c7" />
+              </linearGradient>
+              <linearGradient id="glossyGold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f1c40f" />
+                <stop offset="100%" stop-color="#f39c12" />
+              </linearGradient>
+              <linearGradient id="glossyRed" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#e74c3c" />
+                <stop offset="100%" stop-color="#c0392b" />
+              </linearGradient>
+            </defs>
+            <text x="20" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyGreen)">EC</text>
+            <text x="165" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossySilver)">I</text>
+            <text x="200" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyGold)">PT</text>
+            <text x="360" y="100" fontFamily="Arial Black, sans-serif" fontSize="80" fill="url(#glossyRed)">V</text>
           </svg>
         </div>
       </SidebarHeader>
@@ -88,7 +100,7 @@ export function AppSidebar() {
         <SidebarMenu>
           {menuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
-              <Link href={item.href} passHref legacyBehavior>
+              <Link href={item.href} passHref>
                 <SidebarMenuButton
                   isActive={pathname === item.href}
                   tooltip={item.label}

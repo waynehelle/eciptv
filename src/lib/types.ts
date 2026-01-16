@@ -19,6 +19,7 @@ export type UserProfile = {
 
 export type PlaylistSource = {
   id: string;
+  name: string;
   url: string;
   lastImported: string;
   status: 'success' | 'failed' | 'pending';
@@ -44,10 +45,12 @@ export type CustomGroup = {
 
 export type ContentItem = {
   id: string;
+  playlistId: string;
+  type: 'tv' | 'movie' | 'show';
   title: string;
   description: string;
   posterUrl: string;
-  groupId: string;
+  groupId: string | null;
 };
 
 export type Package = {

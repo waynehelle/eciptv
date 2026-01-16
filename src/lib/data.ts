@@ -14,8 +14,8 @@ export const packages: Package[] = [
 ];
 
 export const playlists: PlaylistSource[] = [
-    { id: 'pl_1', url: 'https://iptv-provider.com/playlist.m3u', lastImported: '2024-07-28 10:00 UTC', status: 'success', channelCount: 120, movieCount: 450, showCount: 80 },
-    { id: 'pl_2', url: 'https://another-provider.net/main.m3u', lastImported: '2024-07-28 11:30 UTC', status: 'failed', channelCount: 0, movieCount: 0, showCount: 0 },
+    { id: 'pl_1', name: 'Main Provider', url: 'https://iptv-provider.com/playlist.m3u', lastImported: '2024-07-28 10:00 UTC', status: 'success', channelCount: 120, movieCount: 450, showCount: 80 },
+    { id: 'pl_2', name: 'Backup Source', url: 'https://another-provider.net/main.m3u', lastImported: '2024-07-28 11:30 UTC', status: 'failed', channelCount: 0, movieCount: 0, showCount: 0 },
 ];
 
 export const originalGroups: OriginalGroup[] = [
@@ -39,11 +39,14 @@ export const customGroups: CustomGroup[] = [
 ];
 
 export const contentCatalog: ContentItem[] = [
-  { id: 'mov_1', title: 'Galaxy Quest', description: 'A sci-fi adventure.', posterUrl: '/placeholders/movie-1.jpg', groupId: 'cg_4' },
-  { id: 'mov_2', title: 'Night Crawler', description: 'A dark thriller.', posterUrl: '/placeholders/movie-2.jpg', groupId: 'cg_3' },
-  { id: 'tv_1', title: 'Paw Patrol', description: 'Pups to the rescue!', posterUrl: '/placeholders/show-1.jpg', groupId: 'cg_5' },
-  { id: 'tv_2', title: 'Global News Today', description: '24/7 news coverage.', posterUrl: '/placeholders/channel-1.jpg', groupId: 'cg_1' },
+  { id: 'mov_1', playlistId: 'pl_1', type: 'movie', title: 'Galaxy Quest', description: 'A sci-fi adventure.', posterUrl: 'https://picsum.photos/seed/1/400/600', groupId: 'cg_4' },
+  { id: 'mov_2', playlistId: 'pl_1', type: 'movie', title: 'Night Crawler', description: 'A dark thriller.', posterUrl: 'https://picsum.photos/seed/2/400/600', groupId: 'cg_3' },
+  { id: 'tv_1', playlistId: 'pl_1', type: 'tv', title: 'Paw Patrol', description: 'Pups to the rescue!', posterUrl: 'https://picsum.photos/seed/3/400/300', groupId: 'cg_5' },
+  { id: 'tv_2', playlistId: 'pl_1', type: 'tv', title: 'Global News Today', description: '24/7 news coverage.', posterUrl: 'https://picsum.photos/seed/4/400/300', groupId: 'cg_1' },
+  { id: 'show_1', playlistId: 'pl_1', type: 'show', title: 'The Office', description: 'A comedy series.', posterUrl: 'https://picsum.photos/seed/5/400/600', groupId: null },
+  { id: 'mov_3', playlistId: 'pl_1', type: 'movie', title: 'The Matrix', description: 'A sci-fi classic.', posterUrl: 'https://picsum.photos/seed/6/400/600', groupId: null },
 ];
+
 
 export const recentActivities: AdminActivity[] = [
   { id: 'act_1', adminName: 'Admin', adminEmail: 'admin@streamweaver.com', action: 'Created User', actionType: 'created', target: 'diana@example.com', date: '20 minutes ago' },

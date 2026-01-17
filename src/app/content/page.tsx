@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -27,7 +27,7 @@ import { importPlaylist } from '../playlists/actions';
 
 import { GroupedContentList } from './components/grouped-content-list';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
-import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { Progress } from '@/components/ui/progress';
 
@@ -35,7 +35,6 @@ export default function ContentPage() {
   const { firestore, isUserLoading } = useFirebase();
   const { toast } = useToast();
 
-  // Fetching data from Firestore
   const playlistsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'playlistSources') : null), [firestore, isUserLoading]);
   const { data: playlists, isLoading: isLoadingPlaylists } = useCollection<PlaylistSource>(playlistsQuery);
 
@@ -106,7 +105,8 @@ export default function ContentPage() {
       mappedOriginalGroupIds: [],
     };
     
-    addDocumentNonBlocking(collection(firestore, 'customGroups'), newGroup);
+    const groupDocRef = doc(firestore, 'customGroups', newGroupId);
+    setDocumentNonBlocking(groupDocRef, newGroup, {});
     
     const batch = writeBatch(firestore);
     selectedContentIds.forEach(id => {
@@ -147,10 +147,8 @@ export default function ContentPage() {
             description: `Found ${channels} channels, ${movies} movies, and ${shows} shows. Content sync has started.`,
         });
         
-        // Batch delete old content and add new content in the background
         (async () => {
           try {
-            // Get old content
             const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
             const oldContentSnapshot = await getDocs(oldContentQuery);
             const oldDocs = oldContentSnapshot.docs;
@@ -165,8 +163,7 @@ export default function ContentPage() {
             
             updateProgress(0);
 
-            // Delete old content in batches
-            const batchSize = 499; // Firestore batch limit is 500
+            const batchSize = 499;
             if (oldDocs.length > 0) {
               for (let i = 0; i < oldDocs.length; i += batchSize) {
                 const batch = writeBatch(firestore);
@@ -178,7 +175,6 @@ export default function ContentPage() {
               }
             }
 
-            // Add new content in batches
             if (importedContent.length > 0) {
               for (let i = 0; i < importedContent.length; i += batchSize) {
                   const batch = writeBatch(firestore);
@@ -193,23 +189,21 @@ export default function ContentPage() {
               }
             }
 
-            // Update playlist doc on successful completion
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'success',
                 lastImported: new Date().toLocaleString(),
                 channelCount: channels,
                 movieCount: movies,
                 showCount: shows,
-                progress: null, // Clear progress
+                progress: null,
             }, { merge: true });
 
           } catch (e: any) {
             console.error("Error during background content sync: ", e);
-            // Update status to failed on error
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'failed',
                 lastImported: new Date().toLocaleString(),
-                progress: null, // Clear progress
+                progress: null,
             }, { merge: true });
             toast({
                 variant: "destructive",
@@ -300,13 +294,13 @@ export default function ContentPage() {
           </Button>
         </div>
 
-        {isSyncing && (
+        {isSyncing && selectedPlaylist?.progress !== null && typeof selectedPlaylist?.progress !== 'undefined' && (
           <div className="space-y-2">
             <div className="flex justify-between text-sm font-medium text-muted-foreground">
               <span>Syncing content...</span>
-              <span>{selectedPlaylist?.progress?.toFixed(0) ?? 0}%</span>
+              <span>{selectedPlaylist.progress.toFixed(0)}%</span>
             </div>
-            <Progress value={selectedPlaylist?.progress} className="w-full" />
+            <Progress value={selectedPlaylist.progress} className="w-full" />
           </div>
         )}
       </div>

@@ -123,6 +123,13 @@
         "ageRating": {
           "type": "string",
           "description": "The age rating assigned to this custom group (e.g., 'JUNIOR', 'TODDLER', 'KIDS', 'TEEN', 'ADULT')."
+        },
+        "mappedOriginalGroupIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An array of OriginalGroup IDs mapped to this custom group."
         }
       },
       "required": [
@@ -386,176 +393,65 @@
     ]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/playlistSources/{playlistSourceId}",
-        "definition": {
-          "entityName": "PlaylistSource",
-          "schema": {
-            "$ref": "#/backend/entities/PlaylistSource"
-          },
-          "description": "Stores IPTV playlist sources (M3U files or URLs).",
-          "params": [
-            {
-              "name": "playlistSourceId",
-              "description": "Unique identifier for the playlist source."
-            }
-          ]
-        }
+    "/playlistSources/{playlistSourceId}": {
+      "schema": {
+        "$ref": "#/entities/PlaylistSource"
       },
-      {
-        "path": "/originalGroups/{originalGroupId}",
-        "definition": {
-          "entityName": "OriginalGroup",
-          "schema": {
-            "$ref": "#/backend/entities/OriginalGroup"
-          },
-          "description": "Stores original groups extracted from M3U playlists.",
-          "params": [
-            {
-              "name": "originalGroupId",
-              "description": "Unique identifier for the original group."
-            }
-          ]
-        }
+      "description": "Stores IPTV playlist sources (M3U files or URLs)."
+    },
+    "/originalGroups/{originalGroupId}": {
+      "schema": {
+        "$ref": "#/entities/OriginalGroup"
       },
-      {
-        "path": "/customGroups/{customGroupId}",
-        "definition": {
-          "entityName": "CustomGroup",
-          "schema": {
-            "$ref": "#/backend/entities/CustomGroup"
-          },
-          "description": "Stores custom groups created by administrators.",
-          "params": [
-            {
-              "name": "customGroupId",
-              "description": "Unique identifier for the custom group."
-            }
-          ]
-        }
+      "description": "Stores original groups extracted from M3U playlists."
+    },
+    "/customGroups/{customGroupId}": {
+      "schema": {
+        "$ref": "#/entities/CustomGroup"
       },
-      {
-        "path": "/groupMappings/{groupMappingId}",
-        "definition": {
-          "entityName": "GroupMapping",
-          "schema": {
-            "$ref": "#/backend/entities/GroupMapping"
-          },
-          "description": "Stores mappings between original groups and custom groups.",
-          "params": [
-            {
-              "name": "groupMappingId",
-              "description": "Unique identifier for the group mapping."
-            }
-          ]
-        }
+      "description": "Stores custom groups created by administrators."
+    },
+    "/groupMappings/{groupMappingId}": {
+      "schema": {
+        "$ref": "#/entities/GroupMapping"
       },
-      {
-        "path": "/packages/{packageId}",
-        "definition": {
-          "entityName": "Package",
-          "schema": {
-            "$ref": "#/backend/entities/Package"
-          },
-          "description": "Stores packages of content (TV, Movies, Shows).",
-          "params": [
-            {
-              "name": "packageId",
-              "description": "Unique identifier for the package."
-            }
-          ]
-        }
+      "description": "Stores mappings between original groups and custom groups."
+    },
+    "/packages/{packageId}": {
+      "schema": {
+        "$ref": "#/entities/Package"
       },
-      {
-        "path": "/packageGroups/{packageGroupId}",
-        "definition": {
-          "entityName": "PackageGroup",
-          "schema": {
-            "$ref": "#/backend/entities/PackageGroup"
-          },
-          "description": "Stores associations between packages and custom groups.",
-          "params": [
-            {
-              "name": "packageGroupId",
-              "description": "Unique identifier for the package group."
-            }
-          ]
-        }
+      "description": "Stores packages of content (TV, Movies, Shows)."
+    },
+    "/packageGroups/{packageGroupId}": {
+      "schema": {
+        "$ref": "#/entities/PackageGroup"
       },
-      {
-        "path": "/users/{userAccountId}",
-        "definition": {
-          "entityName": "UserAccount",
-          "schema": {
-            "$ref": "#/backend/entities/UserAccount"
-          },
-          "description": "Stores user account information.",
-          "params": [
-            {
-              "name": "userAccountId",
-              "description": "Unique identifier for the user account."
-            }
-          ]
-        }
+      "description": "Stores associations between packages and custom groups."
+    },
+    "/users/{userAccountId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
       },
-      {
-        "path": "/users/{userAccountId}/userPackages/{userPackageId}",
-        "definition": {
-          "entityName": "UserPackage",
-          "schema": {
-            "$ref": "#/backend/entities/UserPackage"
-          },
-          "description": "Stores associations between users and packages.",
-          "params": [
-            {
-              "name": "userAccountId",
-              "description": "Unique identifier for the user account."
-            },
-            {
-              "name": "userPackageId",
-              "description": "Unique identifier for the user package."
-            }
-          ]
-        }
+      "description": "Stores user account information."
+    },
+    "/users/{userAccountId}/userPackages/{userPackageId}": {
+      "schema": {
+        "$ref": "#/entities/UserPackage"
       },
-      {
-        "path": "/users/{userAccountId}/userProfiles/{userProfileId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": {
-            "$ref": "#/backend/entities/UserProfile"
-          },
-          "description": "Stores user profile information.",
-          "params": [
-            {
-              "name": "userAccountId",
-              "description": "Unique identifier for the user account."
-            },
-            {
-              "name": "userProfileId",
-              "description": "Unique identifier for the user profile."
-            }
-          ]
-        }
+      "description": "Stores associations between users and packages."
+    },
+    "/users/{userAccountId}/userProfiles/{userProfileId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
       },
-      {
-        "path": "/content/{contentId}",
-        "definition": {
-          "entityName": "ContentItem",
-          "schema": {
-            "$ref": "#/backend/entities/ContentItem"
-          },
-          "description": "Stores all content items from all playlists.",
-          "params": [
-            {
-              "name": "contentId",
-              "description": "Unique identifier for the content item."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "This Firestore structure is designed to support the StreamWeaver application, focusing on secure and scalable data management for IPTV content, custom groups, packages, user accounts, and profiles. The design emphasizes authorization independence by denormalizing access control data where necessary, and structural segregation to ensure consistent security postures within collections.\n\n*   **Authorization Independence:** User-specific data is stored under `/users/{userId}` to directly tie data ownership to the authenticated user, avoiding the need for complex `get()` calls in security rules. The `members` map in collaborative data structures is denormalized to avoid hierarchical dependencies.\n*   **Structural Segregation:** Different types of data (e.g., public vs. private) are stored in separate collections to avoid mixing security requirements. User-specific data is segregated under the `/users/{userId}` collection. Admin-controlled data (packages, custom groups) are separated from user data.\n*   **Access Modeling:**  Path-based ownership is used for user-owned data. Membership maps are used for collaborative data.\n*   **QAPs (Queryability and Performance):** Segregation allows for efficient listing of content based on user roles and package assignments. Denormalization of authorization data ensures that list operations do not require complex server-side filtering.\n*   **Invariants:** The structure supports invariants by enforcing ownership via path structure, and allowing for denormalized copies of data to maintain consistency across related documents. Timestamps can be added to documents to track creation and modification times, facilitating data integrity.\n\nThis design promotes clear and maintainable security rules, as access control logic is simplified by the structure itself. The structure facilitates efficient querying and data retrieval for the StreamWeaver application's core features."
+      "description": "Stores user profile information."
+    },
+    "/content/{contentId}": {
+      "schema": {
+        "$ref": "#/entities/ContentItem"
+      },
+      "description": "Stores all content items from all playlists."
+    }
   }
 }

@@ -6,11 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { UserActions } from './user-actions';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
 
-
-export const columns: ColumnDef<UserAccount>[] = [
+export const getColumns = (allPackages: PackageType[]): ColumnDef<UserAccount>[] => [
   {
     id: 'select',
     header: ({ table }) => (
@@ -35,7 +32,7 @@ export const columns: ColumnDef<UserAccount>[] = [
     header: 'Name',
     cell: ({ row }) => {
         const user = row.original;
-        const nameInitial = user.name.charAt(0);
+        const nameInitial = user.name ? user.name.charAt(0) : '';
         return (
             <div className="flex items-center gap-3">
                  <Avatar>
@@ -66,17 +63,13 @@ export const columns: ColumnDef<UserAccount>[] = [
     accessorKey: 'assignedPackageIds',
     header: 'Packages',
     cell: ({ row }) => {
-      const { firestore, isUserLoading } = useFirebase();
-      const packagesQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'packages') : null), [firestore, isUserLoading]);
-      const { data: packages, isLoading } = useCollection<PackageType>(packagesQuery);
+      const packageIds = (row.getValue('assignedPackageIds') || []) as string[];
       
-      const packageIds = row.getValue('assignedPackageIds') as string[];
-      
-      if (isLoading || isUserLoading || !packages) {
+      if (!allPackages) {
         return <Badge variant="outline">Loading...</Badge>;
       }
 
-      const userPackages = packages.filter(p => packageIds.includes(p.id));
+      const userPackages = allPackages.filter(p => packageIds.includes(p.id));
       
       return (
         <div className="flex flex-wrap gap-1">

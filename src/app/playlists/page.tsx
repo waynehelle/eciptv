@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, MoreVertical, Plus, RefreshCw, Trash2, XCircle, Pencil, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { playlists as initialPlaylists, initialContentByPlaylist } from '@/lib/data';
+import { playlists as initialPlaylists } from '@/lib/data';
 import type { PlaylistSource, ContentItem } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -19,6 +19,7 @@ import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/no
 
 export default function PlaylistsPage() {
   const { firestore, isUserLoading } = useFirebase();
+  const { toast } = useToast();
 
   const playlistsQuery = useMemoFirebase(
     () => (firestore && !isUserLoading ? collection(firestore, 'playlistSources') : null),
@@ -30,21 +31,12 @@ export default function PlaylistsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
 
-  const { toast } = useToast();
-
   useEffect(() => {
-    // Seed initial data if the collection is empty
     if (firestore && !isLoadingPlaylists && playlists && playlists.length === 0) {
       const batch = writeBatch(firestore);
       initialPlaylists.forEach(p => {
         const docRef = doc(firestore, 'playlistSources', p.id);
         batch.set(docRef, p);
-      });
-      Object.entries(initialContentByPlaylist).forEach(([playlistId, contentItems]) => {
-        contentItems.forEach(item => {
-          const docRef = doc(firestore, 'content', item.id);
-          batch.set(docRef, item);
-        });
       });
       batch.commit();
     }
@@ -61,7 +53,11 @@ export default function PlaylistsPage() {
   };
 
   const processImportResult = async (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }) => {
-    if (!firestore) return;
+    if (!firestore) {
+      return;
+    }
+    
+    const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
 
     if (result.success && result.content) {
         const importedContent = result.content;
@@ -74,37 +70,63 @@ export default function PlaylistsPage() {
             description: `Found ${channels} channels, ${movies} movies, and ${shows} shows. Content sync has started.`,
         });
         
-        // Batch delete old content and add new content in the background
         (async () => {
           try {
-            const batch = writeBatch(firestore);
             const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
             const oldContentSnapshot = await getDocs(oldContentQuery);
-            oldContentSnapshot.forEach(doc => batch.delete(doc.ref));
+            const oldDocs = oldContentSnapshot.docs;
 
-            importedContent.forEach(item => {
-                const contentDocRef = doc(firestore, 'content', item.id);
-                batch.set(contentDocRef, item);
-            });
-            await batch.commit();
+            const totalSteps = oldDocs.length + importedContent.length;
+            let completedSteps = 0;
 
-            // Update playlist doc on successful completion
-            const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
+            const updateProgress = (currentSteps: number) => {
+              const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
+              setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
+            };
+            
+            updateProgress(0);
+
+            const batchSize = 499;
+            if (oldDocs.length > 0) {
+              for (let i = 0; i < oldDocs.length; i += batchSize) {
+                const batch = writeBatch(firestore);
+                const chunk = oldDocs.slice(i, i + batchSize);
+                chunk.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+                completedSteps += chunk.length;
+                updateProgress(completedSteps);
+              }
+            }
+
+            if (importedContent.length > 0) {
+              for (let i = 0; i < importedContent.length; i += batchSize) {
+                  const batch = writeBatch(firestore);
+                  const chunk = importedContent.slice(i, i + batchSize);
+                  chunk.forEach(item => {
+                      const contentDocRef = doc(firestore, 'content', item.id);
+                      batch.set(contentDocRef, item);
+                  });
+                  await batch.commit();
+                  completedSteps += chunk.length;
+                  updateProgress(completedSteps);
+              }
+            }
+
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'success',
                 lastImported: new Date().toLocaleString(),
                 channelCount: channels,
                 movieCount: movies,
                 showCount: shows,
+                progress: null,
             }, { merge: true });
 
           } catch (e: any) {
             console.error("Error during background content sync: ", e);
-            // Update status to failed on error
-            const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'failed',
                 lastImported: new Date().toLocaleString(),
+                progress: null,
             }, { merge: true });
             toast({
                 variant: "destructive",
@@ -115,10 +137,10 @@ export default function PlaylistsPage() {
         })();
 
     } else {
-        const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
         setDocumentNonBlocking(playlistDocRef, {
             status: 'failed',
             lastImported: new Date().toLocaleString(),
+            progress: null,
         }, { merge: true });
         
         toast({
@@ -139,13 +161,13 @@ export default function PlaylistsPage() {
 
     handleCloseDialog();
     
-    if (id) { // Editing
+    if (id) {
       const existingPlaylist = playlists?.find(p => p.id === id)!;
       playlistToProcess = { ...existingPlaylist, ...playlistData, status: 'pending' };
       const playlistDocRef = doc(firestore, 'playlistSources', id);
       setDocumentNonBlocking(playlistDocRef, playlistToProcess, { merge: true });
 
-    } else { // Creating
+    } else {
       const newId = `pl_${Date.now()}`;
       playlistToProcess = {
         ...playlistData,
@@ -165,13 +187,18 @@ export default function PlaylistsPage() {
 
     deleteDocumentNonBlocking(doc(firestore, 'playlistSources', id));
 
-    // Batch delete content associated with the playlist
     try {
-      const batch = writeBatch(firestore);
       const contentQuery = query(collection(firestore, 'content'), where('playlistId', '==', id));
       const contentSnapshot = await getDocs(contentQuery);
-      contentSnapshot.forEach(doc => batch.delete(doc.ref));
-      await batch.commit();
+      
+      const batchSize = 499;
+      const docs = contentSnapshot.docs;
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const batch = writeBatch(firestore);
+        const chunk = docs.slice(i, i + batchSize);
+        chunk.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+      }
     } catch(e) {
       console.error("Error deleting content for playlist: ", e);
     }
@@ -184,7 +211,7 @@ export default function PlaylistsPage() {
     if (!playlistToReimport) return;
 
     const playlistDocRef = doc(firestore, 'playlistSources', id);
-    setDocumentNonBlocking(playlistDocRef, { status: 'pending', channelCount: 0, movieCount: 0, showCount: 0, lastImported: 'Importing...' }, { merge: true });
+    setDocumentNonBlocking(playlistDocRef, { status: 'pending' }, { merge: true });
     
     const result = await importPlaylist(playlistToReimport);
     await processImportResult(id, result);

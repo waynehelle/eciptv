@@ -8,15 +8,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import {
   Activity,
   Users,
   Package,
@@ -27,8 +18,7 @@ import {
 } from 'lucide-react';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserAccount, Package as PackageType, PlaylistSource, AdminActivity } from '@/lib/types';
-import { recentActivities } from '@/lib/data'; // Keep using mock data for now
+import type { UserAccount, Package as PackageType, PlaylistSource } from '@/lib/types';
 
 export default function DashboardPage() {
   const { firestore, isUserLoading } = useFirebase();
@@ -119,44 +109,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Admin Activity</CardTitle>
-          <CardDescription>An audit log of recent administrative actions.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Admin</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead className="text-right">Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentActivities.map((activity) => (
-                <TableRow key={activity.id}>
-                  <TableCell>
-                    <div className="font-medium">{activity.adminName}</div>
-                    <div className="hidden text-sm text-muted-foreground md:inline">
-                      {activity.adminEmail}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={activity.actionType === 'created' ? 'default' : activity.actionType === 'deleted' ? 'destructive' : 'secondary'}>{activity.action}</Badge>
-                  </TableCell>
-                  <TableCell>{activity.target}</TableCell>
-                  <TableCell className="text-right">
-                    {activity.date}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
     </div>
   );
 }

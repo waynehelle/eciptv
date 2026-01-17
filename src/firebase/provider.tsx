@@ -74,34 +74,24 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       return;
     }
 
-    // Subscribe to auth state changes to keep the user object up-to-date.
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      (user) => {
-        // This listener is called with the user object on sign-in/sign-out,
-        // or null if not signed in. We update the state and mark loading as false.
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        // If a user object exists (from cache or after sign-in), we are authenticated.
         setUserAuthState({ user, isUserLoading: false, userError: null });
-      },
-      (error) => {
-        // This handles errors with the listener itself.
-        console.error("FirebaseProvider: onAuthStateChanged listener error:", error);
-        setUserAuthState({ user: null, isUserLoading: false, userError: error });
+      } else {
+        // No user found. This is the point to attempt anonymous sign-in.
+        // The onAuthStateChanged listener will be called again after this succeeds.
+        signInAnonymously(auth).catch((error) => {
+          // This is a critical failure if we can't even sign in anonymously.
+          console.error("FirebaseProvider: Anonymous sign-in failed:", error);
+          setUserAuthState({ user: null, isUserLoading: false, userError: error });
+        });
       }
-    );
-
-    // If there's no cached user on initial load, attempt to sign in anonymously.
-    // This ensures the app always has an authenticated session.
-    if (!auth.currentUser) {
-      signInAnonymously(auth).catch((error) => {
-        // If the initial anonymous sign-in fails, it's a critical error.
-        // We stop the loading state and set the error to be displayed.
-        console.error("FirebaseProvider: Critical - Anonymous sign-in failed on startup:", error);
-        setUserAuthState({ user: null, isUserLoading: false, userError: error });
-      });
-    } else {
-        // If there is already a user from a previous session, we can consider auth loaded.
-        setUserAuthState({ user: auth.currentUser, isUserLoading: false, userError: null });
-    }
+    }, (error) => {
+      // This handles errors with the listener itself, which is rare.
+      console.error("FirebaseProvider: onAuthStateChanged listener error:", error);
+      setUserAuthState({ user: null, isUserLoading: false, userError: error });
+    });
 
     return () => unsubscribe(); // Cleanup subscription on unmount
   }, [auth]);

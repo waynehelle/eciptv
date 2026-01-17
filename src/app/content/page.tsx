@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -38,8 +38,15 @@ export default function ContentPage() {
   const [activeTab, setActiveTab] = useState('');
   
   useEffect(() => {
-    if (playlists.length > 0 && !activeTab) {
-      setActiveTab(playlists[0].id);
+    if (playlists.length > 0) {
+      // If active tab is no longer in playlists, or if no active tab is set, default to the first playlist.
+      if (!activeTab || !playlists.some(p => p.id === activeTab)) {
+        setActiveTab(playlists[0].id);
+        setRowSelection({}); // Reset selection when playlist changes
+      }
+    } else {
+      // If there are no playlists, clear the active tab.
+      setActiveTab('');
     }
   }, [playlists, activeTab]);
 
@@ -98,14 +105,14 @@ export default function ContentPage() {
     setNewGroupName('');
   }
 
-  const getGroupedContentForPlaylist = (playlistId: string) => {
+  const getGroupedContentForPlaylist = useCallback((playlistId: string) => {
     const playlistContent = content[playlistId] || [];
     return {
       tv: playlistContent.filter(c => c.type === 'tv'),
       movie: playlistContent.filter(c => c.type === 'movie'),
       show: playlistContent.filter(c => c.type === 'show'),
     };
-  };
+  }, [content]);
 
   const memoizedColumns = useMemo(() => columns(customGroups), [customGroups]);
 
@@ -115,8 +122,7 @@ export default function ContentPage() {
         grouped[playlist.id] = getGroupedContentForPlaylist(playlist.id);
     }
     return grouped;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playlists, content]);
+  }, [playlists, getGroupedContentForPlaylist]);
   
 
   if (playlists.length === 0) {
@@ -152,7 +158,7 @@ export default function ContentPage() {
           return (
             <TabsContent key={playlist.id} value={playlist.id} className="space-y-6">
               {(contentForPlaylist.tv.length > 0 || contentForPlaylist.movie.length > 0 || contentForPlaylist.show.length > 0) ? (
-                  <Tabs defaultValue="tv" className="w-full">
+                  <Tabs defaultValue="tv" className="w-full" onValueChange={() => setRowSelection({})}>
                       <TabsList>
                           <TabsTrigger value="tv">TV ({contentForPlaylist.tv.length})</TabsTrigger>
                           <TabsTrigger value="movie">Movies ({contentForPlaylist.movie.length})</TabsTrigger>

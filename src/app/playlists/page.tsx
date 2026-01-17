@@ -10,7 +10,9 @@ import type { PlaylistSource, ContentItem } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import useLocalStorage from '@/hooks/use-local-storage';
+import { useToast } from '@/hooks/use-toast';
 import { PlaylistDialog } from './components/playlist-dialog';
+import { importPlaylist } from './actions';
 
 export default function PlaylistsPage() {
   const [playlists, setPlaylists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
@@ -18,6 +20,8 @@ export default function PlaylistsPage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
+
+  const { toast } = useToast();
 
   const handleOpenDialog = (playlist?: PlaylistSource) => {
     setEditingPlaylist(playlist || null);
@@ -29,59 +33,64 @@ export default function PlaylistsPage() {
     setIsDialogOpen(false);
   };
 
-  const simulateImport = (playlist: PlaylistSource) => {
-    setTimeout(() => {
-        // Update playlist status and counts
+  const processImportResult = (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }) => {
+    if (result.success && result.content) {
+        const importedContent = result.content;
+        const channels = importedContent.filter(c => c.type === 'tv').length;
+        const movies = importedContent.filter(c => c.type === 'movie').length;
+        const shows = importedContent.filter(c => c.type === 'show').length;
+
         setPlaylists(prev => prev.map(p => 
-            p.id === playlist.id 
-            ? { ...p, status: 'success', lastImported: new Date().toUTCString(), channelCount: 3, movieCount: 3, showCount: 3 } 
+            p.id === playlistId
+            ? { ...p, status: 'success', lastImported: new Date().toLocaleString(), channelCount: channels, movieCount: movies, showCount: shows } 
             : p
         ));
+        
+        setContent(prev => ({...prev, [playlistId]: importedContent}));
 
-        // Create mock content only if it's a new playlist or content is missing
-        if (!content[playlist.id] || content[playlist.id].length === 0) {
-            const newContent: ContentItem[] = [
-                { id: `mov_${Date.now()}_1`, playlistId: playlist.id, type: 'movie', title: `${playlist.name} Movie 1`, description: 'A great movie.', posterUrl: `https://picsum.photos/seed/${Date.now()+1}/400/600`, groupId: null },
-                { id: `mov_${Date.now()}_2`, playlistId: playlist.id, type: 'movie', title: `${playlist.name} Movie 2`, description: 'Another great movie.', posterUrl: `https://picsum.photos/seed/${Date.now()+2}/400/600`, groupId: null },
-                { id: `mov_${Date.now()}_3`, playlistId: playlist.id, type: 'movie', title: `${playlist.name} Movie 3`, description: 'Yet another great movie.', posterUrl: `https://picsum.photos/seed/${Date.now()+3}/400/600`, groupId: null },
-                { id: `tv_${Date.now()}_1`, playlistId: playlist.id, type: 'tv', title: `${playlist.name} Channel 1`, description: 'A great channel.', posterUrl: `https://picsum.photos/seed/${Date.now()+4}/400/300`, groupId: null },
-                { id: `tv_${Date.now()}_2`, playlistId: playlist.id, type: 'tv', title: `${playlist.name} Channel 2`, description: 'Another great channel.', posterUrl: `https://picsum.photos/seed/${Date.now()+5}/400/300`, groupId: null },
-                { id: `tv_${Date.now()}_3`, playlistId: playlist.id, type: 'tv', title: `${playlist.name} Channel 3`, description: 'Yet another great channel.', posterUrl: `https://picsum.photos/seed/${Date.now()+6}/400/300`, groupId: null },
-                { id: `show_${Date.now()}_1`, playlistId: playlist.id, type: 'show', title: `${playlist.name} Show 1`, description: 'A great show.', posterUrl: `https://picsum.photos/seed/${Date.now()+7}/400/600`, groupId: null },
-                { id: `show_${Date.now()}_2`, playlistId: playlist.id, type: 'show', title: `${playlist.name} Show 2`, description: 'Another great show.', posterUrl: `https://picsum.photos/seed/${Date.now()+8}/400/600`, groupId: null },
-                { id: `show_${Date.now()}_3`, playlistId: playlist.id, type: 'show', title: `${playlist.name} Show 3`, description: 'Yet another great show.', posterUrl: `https://picsum.photos/seed/${Date.now()+9}/400/600`, groupId: null },
-            ];
-            setContent(prev => ({...prev, [playlist.id]: newContent}));
-        }
-    }, 3000); // 3-second delay to simulate import
+        toast({
+            title: "Import Successful",
+            description: `Imported ${channels} channels, ${movies} movies, and ${shows} shows.`,
+        });
+    } else {
+        setPlaylists(prev => prev.map(p => 
+            p.id === playlistId
+            ? { ...p, status: 'failed', lastImported: new Date().toLocaleString() } 
+            : p
+        ));
+        
+        toast({
+            variant: "destructive",
+            title: "Import Failed",
+            description: result.error || "An unknown error occurred.",
+        });
+    }
   }
 
-  const handleSavePlaylist = (
+  const handleSavePlaylist = async (
     playlistData: Omit<PlaylistSource, 'id' | 'lastImported' | 'status' | 'channelCount' | 'movieCount' | 'showCount'>,
     id?: string
   ) => {
-    if (id) {
-      // Editing existing playlist and re-importing
-      const playlistToImport = playlists.find(p => p.id === id);
-      if(playlistToImport) {
-          const updatedPlaylist = { ...playlistToImport, ...playlistData };
-          setPlaylists(prev => prev.map(p => p.id === id ? { ...updatedPlaylist, status: 'pending', channelCount: 0, movieCount: 0, showCount: 0 } : p));
-          simulateImport(updatedPlaylist);
-      }
-    } else {
-      // Adding new playlist
-      const newPlaylist: PlaylistSource = {
+    
+    let playlistToProcess: PlaylistSource;
+
+    handleCloseDialog();
+    
+    if (id) { // Editing
+      const existingPlaylist = playlists.find(p => p.id === id)!;
+      playlistToProcess = { ...existingPlaylist, ...playlistData, status: 'pending' };
+      setPlaylists(prev => prev.map(p => p.id === id ? playlistToProcess : p));
+    } else { // Creating
+      playlistToProcess = {
         ...playlistData,
         id: `pl_${Date.now()}`,
-        lastImported: 'N/A',
-        status: 'pending',
-        channelCount: 0,
-        movieCount: 0,
-        showCount: 0,
+        lastImported: 'N/A', status: 'pending', channelCount: 0, movieCount: 0, showCount: 0,
       };
-      setPlaylists(prev => [...prev, newPlaylist]);
-      simulateImport(newPlaylist);
+      setPlaylists(prev => [...prev, playlistToProcess]);
     }
+    
+    const result = await importPlaylist(playlistToProcess);
+    processImportResult(playlistToProcess.id, result);
   };
   
   const handleDeletePlaylist = (id: string) => {
@@ -93,12 +102,14 @@ export default function PlaylistsPage() {
     });
   }
 
-  const handleReimport = (id: string) => {
+  const handleReimport = async (id: string) => {
     const playlistToReimport = playlists.find(p => p.id === id);
     if (!playlistToReimport) return;
 
-    setPlaylists(prev => prev.map(p => p.id === id ? { ...p, status: 'pending', channelCount: 0, movieCount: 0, showCount: 0, lastImported: 'N/A' } : p));
-    simulateImport(playlistToReimport);
+    setPlaylists(prev => prev.map(p => p.id === id ? { ...p, status: 'pending', channelCount: 0, movieCount: 0, showCount: 0, lastImported: 'Importing...' } : p));
+    
+    const result = await importPlaylist(playlistToReimport);
+    processImportResult(id, result);
   }
 
   return (

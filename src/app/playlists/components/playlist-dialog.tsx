@@ -58,12 +58,10 @@ export function PlaylistDialog({ isOpen, onClose, onSave, playlist }: PlaylistDi
     if (playlistType === 'm3u') {
       if (name && url) {
         onSave({ type: 'm3u', name, url }, playlist?.id);
-        onClose();
       }
     } else { // xtream
       if (name && host && username && password) {
         onSave({ type: 'xtream', name, host, username, password }, playlist?.id);
-        onClose();
       }
     }
   };

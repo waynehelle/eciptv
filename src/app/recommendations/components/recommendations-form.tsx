@@ -42,12 +42,31 @@ export function RecommendationsForm({ users, contentCatalog, customGroups }: Rec
     }
 
     try {
+      // Filter and map to ensure data integrity before sending to AI
+      const validContentCatalog = contentCatalog
+        .filter(c => c && c.id && c.title)
+        .map(c => ({
+            id: c.id,
+            title: c.title,
+            description: c.description || '',
+            groupId: c.groupId || '',
+        }));
+
+      const validCustomGroups = customGroups
+        .filter(g => g && g.id && g.name && g.ageRating && g.kind)
+        .map(g => ({
+            id: g.id,
+            name: g.name,
+            kind: g.kind,
+            ageRating: g.ageRating,
+        }));
+
       const result = await generateRecommendations({
         viewingHistory: [],
         assignedPackages: user.assignedPackageIds || [],
         userPreferences: preferences,
-        contentCatalog: contentCatalog.map(c => ({...c, groupId: c.groupId || ''})),
-        customGroups: customGroups.map(g => ({...g, name: g.name || '', id: g.id || '', ageRating: g.ageRating || 'ADULT' })),
+        contentCatalog: validContentCatalog,
+        customGroups: validCustomGroups,
       });
       setRecommendations(result);
     } catch (e) {

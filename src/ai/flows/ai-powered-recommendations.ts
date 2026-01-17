@@ -24,6 +24,7 @@ const RecommendationsInputSchema = z.object({
   customGroups: z.array(z.object({
     id: z.string().describe('Group ID'),
     name: z.string().describe('Group name'),
+    kind: z.enum(['tv', 'movie', 'show']).describe("The type of content in the group (e.g., 'tv', 'movie', 'show')."),
     ageRating: z.enum(['JUNIOR', 'TODDLER', 'KIDS', 'TEEN', 'ADULT']).describe('Age rating of the content group'),
   })).describe('List of custom groups available to the user.'),
 });

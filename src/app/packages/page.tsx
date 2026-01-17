@@ -1,15 +1,14 @@
 'use client';
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
-import { customGroups as initialCustomGroups, packages as initialPackages } from '@/lib/data';
 import { Clapperboard, MoreVertical, Package, Plus, Tv, Loader2 } from 'lucide-react';
 import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import type { Package as PackageType, CustomGroup } from '@/lib/types';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 
 export default function PackagesPage() {
   const { firestore, isUserLoading } = useFirebase();
@@ -21,26 +20,6 @@ export default function PackagesPage() {
   const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
   
   const isLoading = isUserLoading || isLoadingPackages || isLoadingCustomGroups;
-
-  useEffect(() => {
-    // Seed initial data
-    if (firestore && !isLoadingPackages && packages?.length === 0) {
-      const batch = writeBatch(firestore);
-      initialPackages.forEach(p => {
-        const docRef = doc(firestore, 'packages', p.id);
-        batch.set(docRef, p);
-      });
-      batch.commit();
-    }
-    if (firestore && !isLoadingCustomGroups && customGroups?.length === 0) {
-        const batch = writeBatch(firestore);
-        initialCustomGroups.forEach(cg => {
-            const docRef = doc(firestore, 'customGroups', cg.id);
-            batch.set(docRef, cg);
-        });
-        batch.commit();
-    }
-  }, [firestore, packages, customGroups, isLoadingPackages, isLoadingCustomGroups]);
 
   const handleStatusChange = (pkg: PackageType, newStatus: boolean) => {
     if (!firestore) return;

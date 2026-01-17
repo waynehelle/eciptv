@@ -5,12 +5,12 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { customGroups as initialCustomGroups, ageRatings } from '@/lib/data';
+import { ageRatings } from '@/lib/data';
 import type { CustomGroup } from '@/lib/types';
 import { Plus, Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 
 
 export default function GroupsPage() {
@@ -19,18 +19,6 @@ export default function GroupsPage() {
   const customGroupsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'customGroups') : null), [firestore, isUserLoading]);
   const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
   const isLoading = isUserLoading || isLoadingCustomGroups;
-
-  useEffect(() => {
-    // Seed initial data if the collection is empty
-    if (firestore && !isLoadingCustomGroups && customGroups && customGroups.length === 0) {
-      const batch = writeBatch(firestore);
-      initialCustomGroups.forEach(cg => {
-        const docRef = doc(firestore, 'customGroups', cg.id);
-        batch.set(docRef, cg);
-      });
-      batch.commit();
-    }
-  }, [firestore, isLoadingCustomGroups, customGroups]);
 
   const handleAgeRatingChange = (groupId: string, newAgeRating: CustomGroup['ageRating']) => {
     if (!firestore) return;

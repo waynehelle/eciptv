@@ -1,6 +1,5 @@
 'use client';
-import { useEffect, useMemo } from 'react';
-import { users as initialUsers } from '@/lib/data';
+import { useMemo } from 'react';
 import { getColumns } from './components/columns';
 import { DataTable } from './components/data-table';
 import { PageHeader } from '@/components/page-header';
@@ -8,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import type { UserAccount, Package as PackageType } from '@/lib/types';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 
 export default function UsersPage() {
   const { firestore, isUserLoading } = useFirebase();
@@ -20,18 +19,6 @@ export default function UsersPage() {
   const { data: packages, isLoading: isLoadingPackages } = useCollection<PackageType>(packagesQuery);
 
   const columns = useMemo(() => getColumns(packages || []), [packages]);
-
-  useEffect(() => {
-    if (firestore && !isLoadingUsers && users?.length === 0) {
-      const batch = writeBatch(firestore);
-      initialUsers.forEach(u => {
-        const docRef = doc(firestore, 'users', u.id);
-        batch.set(docRef, u);
-      });
-      batch.commit();
-    }
-  }, [firestore, users, isLoadingUsers]);
-
 
   return (
     <div className="space-y-8">

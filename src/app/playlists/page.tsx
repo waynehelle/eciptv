@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, MoreVertical, Plus, RefreshCw, Trash2, XCircle, Pencil, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { playlists as initialPlaylists } from '@/lib/data';
 import type { PlaylistSource } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -33,17 +32,6 @@ export default function PlaylistsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
   const [syncControllers, setSyncControllers] = useState<Record<string, AbortController>>({});
-
-  useEffect(() => {
-    if (firestore && !isLoadingPlaylists && playlists && playlists.length === 0) {
-      const batch = writeBatch(firestore);
-      initialPlaylists.forEach(p => {
-        const docRef = doc(firestore, 'playlistSources', p.id);
-        batch.set(docRef, p);
-      });
-      batch.commit();
-    }
-  }, [firestore, isLoadingPlaylists, playlists]);
 
   const handleOpenDialog = (playlist?: PlaylistSource) => {
     setEditingPlaylist(playlist || null);
@@ -263,7 +251,7 @@ export default function PlaylistsPage() {
             </CardFooter>
           </Card>
         ))}
-         {!isLoading && (
+         {!isLoading && playlists?.length === 0 && (
             <Card className="flex items-center justify-center border-2 border-dashed">
                 <Button variant="ghost" className="h-full w-full" onClick={() => handleOpenDialog()}>
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">

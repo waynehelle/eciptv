@@ -1,8 +1,10 @@
 import { PageHeader } from '@/components/page-header';
 import { RecommendationsForm } from './components/recommendations-form';
-import { users, contentCatalog, customGroups } from '@/lib/data';
+import { users, initialContentByPlaylist, customGroups } from '@/lib/data';
 
 export default function RecommendationsPage() {
+  const contentCatalog = Object.values(initialContentByPlaylist).flat();
+
   return (
     <div className="space-y-8">
       <PageHeader

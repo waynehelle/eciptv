@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, Clock, MoreVertical, Plus, RefreshCw, Trash2, XCircle, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
-import { playlists as initialPlaylists, contentCatalog as initialContent } from '@/lib/data';
+import { playlists as initialPlaylists, initialContentByPlaylist } from '@/lib/data';
 import type { PlaylistSource, ContentItem } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -14,7 +14,7 @@ import { PlaylistDialog } from './components/playlist-dialog';
 
 export default function PlaylistsPage() {
   const [playlists, setPlaylists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
-  const [content, setContent] = useLocalStorage<ContentItem[]>('contentCatalog', initialContent);
+  const [content, setContent] = useLocalStorage<{ [key: string]: ContentItem[] }>('contentByPlaylist', initialContentByPlaylist);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
@@ -61,13 +61,17 @@ export default function PlaylistsPage() {
         { id: `show_${Date.now()}_2`, playlistId: newPlaylist.id, type: 'show', title: `${newPlaylist.name} Show 2`, description: 'Another great show.', posterUrl: `https://picsum.photos/seed/${Date.now()+8}/400/600`, groupId: null },
         { id: `show_${Date.now()}_3`, playlistId: newPlaylist.id, type: 'show', title: `${newPlaylist.name} Show 3`, description: 'Yet another great show.', posterUrl: `https://picsum.photos/seed/${Date.now()+9}/400/600`, groupId: null },
       ];
-      setContent(prev => [...prev, ...newContent]);
+      setContent(prev => ({...prev, [newPlaylist.id]: newContent}));
     }
   };
   
   const handleDeletePlaylist = (id: string) => {
     setPlaylists(playlists.filter(p => p.id !== id));
-    setContent(content.filter(c => c.playlistId !== id));
+    setContent(prev => {
+      const newState = { ...prev };
+      delete newState[id];
+      return newState;
+    });
   }
 
   return (

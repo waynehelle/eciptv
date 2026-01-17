@@ -22,7 +22,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 
-import { playlists as initialPlaylists, contentCatalog as initialContent, customGroups as initialCustomGroups, ageRatings } from '@/lib/data';
+import { playlists as initialPlaylists, initialContentByPlaylist, customGroups as initialCustomGroups, ageRatings } from '@/lib/data';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
 import useLocalStorage from '@/hooks/use-local-storage';
 
@@ -31,7 +31,7 @@ import { columns } from './components/columns';
 
 export default function ContentPage() {
   const [playlists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
-  const [content, setContent] = useLocalStorage<ContentItem[]>('contentCatalog', initialContent);
+  const [content, setContent] = useLocalStorage<{ [key: string]: ContentItem[] }>('contentByPlaylist', initialContentByPlaylist);
   const [customGroups, setCustomGroups] = useLocalStorage<CustomGroup[]>('customGroups', initialCustomGroups);
   
   const [rowSelection, setRowSelection] = useState({});
@@ -57,13 +57,15 @@ export default function ContentPage() {
   const handleAssignToGroup = () => {
     if (!selectedGroupId || selectedContentIds.length === 0) return;
     
-    setContent(
-      content.map(item =>
+    const newContent = { ...content };
+    for (const playlistId in newContent) {
+      newContent[playlistId] = newContent[playlistId].map(item =>
         selectedContentIds.includes(item.id)
           ? { ...item, groupId: selectedGroupId }
           : item
-      )
-    );
+      );
+    }
+    setContent(newContent);
     
     setRowSelection({});
     setIsAssignDialogOpen(false);
@@ -81,13 +83,15 @@ export default function ContentPage() {
     };
     setCustomGroups(prev => [...prev, newGroup]);
     
-    setContent(
-      content.map(item =>
+    const newContent = { ...content };
+    for (const playlistId in newContent) {
+      newContent[playlistId] = newContent[playlistId].map(item =>
         selectedContentIds.includes(item.id)
           ? { ...item, groupId: newGroup.id }
           : item
-      )
-    );
+      );
+    }
+    setContent(newContent);
 
     setRowSelection({});
     setIsCreateGroupDialogOpen(false);
@@ -95,7 +99,7 @@ export default function ContentPage() {
   }
 
   const getGroupedContentForPlaylist = (playlistId: string) => {
-    const playlistContent = content.filter(c => c.playlistId === playlistId);
+    const playlistContent = content[playlistId] || [];
     return {
       tv: playlistContent.filter(c => c.type === 'tv'),
       movie: playlistContent.filter(c => c.type === 'movie'),

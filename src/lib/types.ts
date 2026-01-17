@@ -55,6 +55,7 @@ export type ContentItem = {
   description: string;
   posterUrl: string;
   groupId: string | null;
+  originalGroupTitle: string;
 };
 
 export type Package = {

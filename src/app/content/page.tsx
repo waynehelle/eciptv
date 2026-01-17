@@ -29,8 +29,7 @@ import useLocalStorage from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
 import { importPlaylist } from '../playlists/actions';
 
-import { ContentDataTable } from './components/data-table';
-import { columns } from './components/columns';
+import { GroupedContentList } from './components/grouped-content-list';
 
 export default function ContentPage() {
   const [playlists, setPlaylists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
@@ -115,8 +114,6 @@ export default function ContentPage() {
       show: playlistContent.filter(c => c.type === 'show'),
     };
   }, [content]);
-
-  const memoizedColumns = useMemo(() => columns(customGroups), [customGroups]);
 
   const groupedContentByPlaylist = useMemo(() => {
     const grouped: { [key: string]: { tv: ContentItem[], movie: ContentItem[], show: ContentItem[] } } = {};
@@ -224,13 +221,13 @@ export default function ContentPage() {
                     <TabsTrigger value="show">Shows ({contentForPlaylist.show.length})</TabsTrigger>
                 </TabsList>
                 <TabsContent value="tv">
-                    <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.tv} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                  <GroupedContentList content={contentForPlaylist.tv} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
                 </TabsContent>
                 <TabsContent value="movie">
-                    <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.movie} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                  <GroupedContentList content={contentForPlaylist.movie} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
                 </TabsContent>
                 <TabsContent value="show">
-                    <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.show} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                  <GroupedContentList content={contentForPlaylist.show} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
                 </TabsContent>
             </Tabs>
         ) : (

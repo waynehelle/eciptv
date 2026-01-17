@@ -62,6 +62,7 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
       description: item.name || 'No description available.',
       posterUrl: item.tvg.logo || `https://picsum.photos/seed/${playlistId}${index}/400/600`,
       groupId: null,
+      originalGroupTitle: item.group.title || 'Uncategorized',
     };
   });
 }
@@ -72,6 +73,15 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
   }
   const baseUrl = `${playlist.host}/player_api.php?username=${playlist.username}&password=${playlist.password}`;
 
+  // Fetch categories first
+  const liveCategories = await fetchJson<any[]>(`${baseUrl}&action=get_live_categories`) || [];
+  const vodCategories = await fetchJson<any[]>(`${baseUrl}&action=get_vod_categories`) || [];
+  const seriesCategories = await fetchJson<any[]>(`${baseUrl}&action=get_series_categories`) || [];
+
+  const liveCategoryMap = new Map(liveCategories.map(c => [c.category_id, c.category_name]));
+  const vodCategoryMap = new Map(vodCategories.map(c => [c.category_id, c.category_name]));
+  const seriesCategoryMap = new Map(seriesCategories.map(c => [c.category_id, c.category_name]));
+
   const liveStreams = await fetchJson<any[]>(`${baseUrl}&action=get_live_streams`);
   const channels: ContentItem[] = (liveStreams || []).map(item => ({
     id: `${playlist.id}_${item.stream_id}`,
@@ -81,6 +91,7 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
     description: item.name,
     posterUrl: item.stream_icon || `https://picsum.photos/seed/${playlist.id}${item.stream_id}/400/300`,
     groupId: null,
+    originalGroupTitle: liveCategoryMap.get(item.category_id) || 'Uncategorized',
   }));
 
   const vodStreams = await fetchJson<any[]>(`${baseUrl}&action=get_vod_streams`);
@@ -92,6 +103,7 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
     description: item.name,
     posterUrl: item.stream_icon || `https://picsum.photos/seed/${playlist.id}${item.stream_id}/400/600`,
     groupId: null,
+    originalGroupTitle: vodCategoryMap.get(item.category_id) || 'Uncategorized',
   }));
 
   const seriesStreams = await fetchJson<any[]>(`${baseUrl}&action=get_series`);
@@ -103,6 +115,7 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
     description: item.name,
     posterUrl: item.cover || `https://picsum.photos/seed/${playlist.id}${item.series_id}/400/600`,
     groupId: null,
+    originalGroupTitle: seriesCategoryMap.get(item.category_id) || 'Uncategorized',
   }));
   
   return [...channels, ...movies, ...shows];

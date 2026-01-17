@@ -14,24 +14,67 @@
           "type": "string",
           "description": "Name of the playlist source."
         },
+        "type": {
+          "type": "string",
+          "enum": [
+            "m3u",
+            "xtream"
+          ],
+          "description": "The type of the playlist source."
+        },
         "url": {
           "type": "string",
-          "description": "URL of the playlist source (if applicable).",
+          "description": "URL of the M3U playlist source.",
           "format": "uri"
         },
-        "filePath": {
+        "host": {
           "type": "string",
-          "description": "File path of the uploaded playlist source (if applicable)."
+          "description": "Host of the Xtream Codes source.",
+          "format": "uri"
+        },
+        "username": {
+          "type": "string",
+          "description": "Username for the Xtream Codes source."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password for the Xtream Codes source."
         },
         "lastImported": {
           "type": "string",
-          "description": "Timestamp of the last successful import from this source.",
+          "description": "Timestamp of the last successful import.",
           "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "success",
+            "failed",
+            "pending"
+          ],
+          "description": "The status of the last import."
+        },
+        "progress": {
+          "type": "number",
+          "description": "The progress of the current import/sync operation, from 0 to 100."
+        },
+        "channelCount": {
+          "type": "number",
+          "description": "Number of TV channels in the playlist."
+        },
+        "movieCount": {
+          "type": "number",
+          "description": "Number of movies in the playlist."
+        },
+        "showCount": {
+          "type": "number",
+          "description": "Number of shows/series in the playlist."
         }
       },
       "required": [
         "id",
-        "name"
+        "name",
+        "type"
       ]
     },
     "OriginalGroup": {

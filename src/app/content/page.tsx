@@ -29,6 +29,7 @@ import { GroupedContentList } from './components/grouped-content-list';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
 import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { Progress } from '@/components/ui/progress';
 
 export default function ContentPage() {
   const { firestore, isUserLoading } = useFirebase();
@@ -50,7 +51,12 @@ export default function ContentPage() {
   const { data: content, isLoading: isLoadingContent } = useCollection<ContentItem>(contentQuery);
   
   const [rowSelection, setRowSelection] = useState({});
-  const [isSyncing, setIsSyncing] = useState(false);
+
+  const selectedPlaylist = useMemo(() => {
+    return playlists?.find(p => p.id === selectedPlaylistId);
+  }, [playlists, selectedPlaylistId]);
+
+  const isSyncing = selectedPlaylist?.status === 'pending';
   
   useEffect(() => {
     if (playlists && playlists.length > 0) {
@@ -125,9 +131,10 @@ export default function ContentPage() {
   
   const processImportResult = async (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }) => {
     if (!firestore) {
-      setIsSyncing(false); // Exit early if firestore is not available
       return;
     }
+    
+    const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
 
     if (result.success && result.content) {
         const importedContent = result.content;
@@ -143,34 +150,66 @@ export default function ContentPage() {
         // Batch delete old content and add new content in the background
         (async () => {
           try {
-            const batch = writeBatch(firestore);
+            // Get old content
             const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
             const oldContentSnapshot = await getDocs(oldContentQuery);
-            oldContentSnapshot.forEach(doc => batch.delete(doc.ref));
+            const oldDocs = oldContentSnapshot.docs;
 
-            importedContent.forEach(item => {
-                const contentDocRef = doc(firestore, 'content', item.id);
-                batch.set(contentDocRef, item);
-            });
-            await batch.commit();
+            const totalSteps = oldDocs.length + importedContent.length;
+            let completedSteps = 0;
+
+            const updateProgress = (currentSteps: number) => {
+              const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
+              setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
+            };
+            
+            updateProgress(0);
+
+            // Delete old content in batches
+            const batchSize = 499; // Firestore batch limit is 500
+            if (oldDocs.length > 0) {
+              for (let i = 0; i < oldDocs.length; i += batchSize) {
+                const batch = writeBatch(firestore);
+                const chunk = oldDocs.slice(i, i + batchSize);
+                chunk.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+                completedSteps += chunk.length;
+                updateProgress(completedSteps);
+              }
+            }
+
+            // Add new content in batches
+            if (importedContent.length > 0) {
+              for (let i = 0; i < importedContent.length; i += batchSize) {
+                  const batch = writeBatch(firestore);
+                  const chunk = importedContent.slice(i, i + batchSize);
+                  chunk.forEach(item => {
+                      const contentDocRef = doc(firestore, 'content', item.id);
+                      batch.set(contentDocRef, item);
+                  });
+                  await batch.commit();
+                  completedSteps += chunk.length;
+                  updateProgress(completedSteps);
+              }
+            }
 
             // Update playlist doc on successful completion
-            const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'success',
                 lastImported: new Date().toLocaleString(),
                 channelCount: channels,
                 movieCount: movies,
                 showCount: shows,
+                progress: null, // Clear progress
             }, { merge: true });
 
           } catch (e: any) {
             console.error("Error during background content sync: ", e);
             // Update status to failed on error
-            const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'failed',
                 lastImported: new Date().toLocaleString(),
+                progress: null, // Clear progress
             }, { merge: true });
             toast({
                 variant: "destructive",
@@ -181,10 +220,10 @@ export default function ContentPage() {
         })();
 
     } else {
-        const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
         setDocumentNonBlocking(playlistDocRef, {
             status: 'failed',
             lastImported: new Date().toLocaleString(),
+            progress: null,
         }, { merge: true });
         
         toast({
@@ -193,18 +232,16 @@ export default function ContentPage() {
             description: result.error || "An unknown error occurred.",
         });
     }
-    setIsSyncing(false); // Unblock the UI immediately
   }
 
   const handleSync = async () => {
     if (!selectedPlaylistId || !playlists || !firestore) return;
 
     const playlistToSync = playlists.find(p => p.id === selectedPlaylistId);
-    if (!playlistToSync) return;
+    if (!playlistToSync || isSyncing) return;
 
-    setIsSyncing(true);
     const playlistDocRef = doc(firestore, 'playlistSources', selectedPlaylistId);
-    setDocumentNonBlocking(playlistDocRef, { status: 'pending' }, { merge: true });
+    setDocumentNonBlocking(playlistDocRef, { status: 'pending', progress: 0 }, { merge: true });
     
     const result = await importPlaylist(playlistToSync);
     await processImportResult(selectedPlaylistId, result);
@@ -245,21 +282,33 @@ export default function ContentPage() {
         </Button>
       </PageHeader>
 
-      <div className="flex items-center gap-4">
-        <Select value={selectedPlaylistId} onValueChange={(value) => { setRowSelection({}); setSelectedPlaylistId(value); }}>
-          <SelectTrigger className="w-full max-w-xs">
-            <SelectValue placeholder="Select a playlist..." />
-          </SelectTrigger>
-          <SelectContent>
-            {playlists.map(playlist => (
-              <SelectItem key={playlist.id} value={playlist.id}>{playlist.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button variant="outline" onClick={handleSync} disabled={!selectedPlaylistId || isSyncing}>
-          {isSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-          Sync Content
-        </Button>
+      <div className="space-y-4">
+        <div className="flex items-center gap-4">
+          <Select value={selectedPlaylistId} onValueChange={(value) => { setRowSelection({}); setSelectedPlaylistId(value); }}>
+            <SelectTrigger className="w-full max-w-xs">
+              <SelectValue placeholder="Select a playlist..." />
+            </SelectTrigger>
+            <SelectContent>
+              {playlists.map(playlist => (
+                <SelectItem key={playlist.id} value={playlist.id}>{playlist.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button variant="outline" onClick={handleSync} disabled={!selectedPlaylistId || isSyncing}>
+            {isSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            Sync Content
+          </Button>
+        </div>
+
+        {isSyncing && (
+          <div className="space-y-2">
+            <div className="flex justify-between text-sm font-medium text-muted-foreground">
+              <span>Syncing content...</span>
+              <span>{selectedPlaylist?.progress?.toFixed(0) ?? 0}%</span>
+            </div>
+            <Progress value={selectedPlaylist?.progress} className="w-full" />
+          </div>
+        )}
       </div>
 
       {selectedPlaylistId && (

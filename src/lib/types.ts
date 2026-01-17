@@ -27,6 +27,7 @@ export type PlaylistSource = {
   password?: string;
   lastImported: string;
   status: 'success' | 'failed' | 'pending';
+  progress?: number;
   channelCount: number;
   movieCount: number;
   showCount: number;

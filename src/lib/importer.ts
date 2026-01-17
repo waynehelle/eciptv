@@ -119,16 +119,23 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
   const baseUrl = `${playlist.host}/player_api.php?username=${playlist.username}&password=${playlist.password}`;
 
   // Fetch categories first
-  const liveCategories = await fetchJson<any[]>(`${baseUrl}&action=get_live_categories`, { signal }) || [];
-  const vodCategories = await fetchJson<any[]>(`${baseUrl}&action=get_vod_categories`, { signal }) || [];
-  const seriesCategories = await fetchJson<any[]>(`${baseUrl}&action=get_series_categories`, { signal }) || [];
+  const liveCategoriesResult = await fetchJson<any>(`${baseUrl}&action=get_live_categories`, { signal });
+  const liveCategories = Array.isArray(liveCategoriesResult) ? liveCategoriesResult : [];
+
+  const vodCategoriesResult = await fetchJson<any>(`${baseUrl}&action=get_vod_categories`, { signal });
+  const vodCategories = Array.isArray(vodCategoriesResult) ? vodCategoriesResult : [];
+
+  const seriesCategoriesResult = await fetchJson<any>(`${baseUrl}&action=get_series_categories`, { signal });
+  const seriesCategories = Array.isArray(seriesCategoriesResult) ? seriesCategoriesResult : [];
+
 
   const liveCategoryMap = new Map(liveCategories.map(c => [c.category_id, c.category_name]));
   const vodCategoryMap = new Map(vodCategories.map(c => [c.category_id, c.category_name]));
   const seriesCategoryMap = new Map(seriesCategories.map(c => [c.category_id, c.category_name]));
 
-  const liveStreams = await fetchJson<any[]>(`${baseUrl}&action=get_live_streams`, { signal });
-  const channels: ContentItem[] = (liveStreams || []).map(item => {
+  const liveStreamsResult = await fetchJson<any>(`${baseUrl}&action=get_live_streams`, { signal });
+  const liveStreams = Array.isArray(liveStreamsResult) ? liveStreamsResult : [];
+  const channels: ContentItem[] = liveStreams.map(item => {
       const finalId = `${playlist.id}_${item.stream_id}`;
       const poster = item.stream_icon;
       return {
@@ -143,8 +150,9 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
     }
   });
 
-  const vodStreams = await fetchJson<any[]>(`${baseUrl}&action=get_vod_streams`, { signal });
-  const movies: ContentItem[] = (vodStreams || []).map(item => {
+  const vodStreamsResult = await fetchJson<any>(`${baseUrl}&action=get_vod_streams`, { signal });
+  const vodStreams = Array.isArray(vodStreamsResult) ? vodStreamsResult : [];
+  const movies: ContentItem[] = vodStreams.map(item => {
     const finalId = `${playlist.id}_${item.stream_id}`;
     const poster = item.stream_icon;
     return {
@@ -159,8 +167,9 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
     }
   });
 
-  const seriesStreams = await fetchJson<any[]>(`${baseUrl}&action=get_series`, { signal });
-  const shows: ContentItem[] = (seriesStreams || []).map(item => {
+  const seriesStreamsResult = await fetchJson<any>(`${baseUrl}&action=get_series`, { signal });
+  const seriesStreams = Array.isArray(seriesStreamsResult) ? seriesStreamsResult : [];
+  const shows: ContentItem[] = seriesStreams.map(item => {
     const finalId = `${playlist.id}_${item.series_id}`;
     const poster = item.cover;
     return {

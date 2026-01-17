@@ -1,13 +1,23 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, MoreVertical, Plus, RefreshCw, Trash2, XCircle, Pencil, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import type { PlaylistSource } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { PlaylistDialog } from './components/playlist-dialog';
 import { importPlaylist } from '@/lib/importer';
@@ -32,6 +42,11 @@ export default function PlaylistsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
   const [syncControllers, setSyncControllers] = useState<Record<string, AbortController>>({});
+  
+  const [isReimportAlertOpen, setIsReimportAlertOpen] = useState(false);
+  const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
+  const [playlistToActOn, setPlaylistToActOn] = useState<PlaylistSource | null>(null);
+
 
   const handleOpenDialog = (playlist?: PlaylistSource) => {
     setEditingPlaylist(playlist || null);
@@ -169,8 +184,6 @@ export default function PlaylistsPage() {
       controller.abort();
       toast({ title: 'Cancelling sync...' });
     } else if (firestore) {
-      // If there's no controller, it implies the sync process is not active in this session (e.g., after a page refresh).
-      // We'll force-reset the status to allow the user to proceed.
       const playlistDocRef = doc(firestore, 'playlistSources', id);
       setDocumentNonBlocking(playlistDocRef, { status: 'failed', progress: null }, { merge: true });
       toast({
@@ -214,7 +227,7 @@ export default function PlaylistsPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => handleReimport(playlist.id)}>
+                    <DropdownMenuItem onClick={() => { setPlaylistToActOn(playlist); setIsReimportAlertOpen(true); }}>
                       <RefreshCw className="mr-2 h-4 w-4" />
                       <span>Re-import</span>
                     </DropdownMenuItem>
@@ -222,7 +235,7 @@ export default function PlaylistsPage() {
                       <Pencil className="mr-2 h-4 w-4" />
                       <span>Edit</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem className="text-destructive" onClick={() => handleDeletePlaylist(playlist.id)}>
+                    <DropdownMenuItem className="text-destructive" onClick={() => { setPlaylistToActOn(playlist); setIsDeleteAlertOpen(true); }}>
                       <Trash2 className="mr-2 h-4 w-4" />
                       <span>Delete</span>
                     </DropdownMenuItem>
@@ -286,6 +299,50 @@ export default function PlaylistsPage() {
         onSave={handleSavePlaylist}
         playlist={editingPlaylist}
       />
+      <AlertDialog open={isReimportAlertOpen} onOpenChange={setIsReimportAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Re-import "{playlistToActOn?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will delete all existing content for this playlist and replace it with the latest content from the source. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPlaylistToActOn(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (playlistToActOn) {
+                handleReimport(playlistToActOn.id);
+              }
+              setPlaylistToActOn(null);
+            }}>
+              Confirm & Re-import
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete "{playlistToActOn?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the playlist and all of its associated content. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPlaylistToActOn(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              className={cn(buttonVariants({ variant: "destructive" }))}
+              onClick={() => {
+                if (playlistToActOn) {
+                  handleDeletePlaylist(playlistToActOn.id);
+                }
+                setPlaylistToActOn(null);
+              }}>
+              Confirm & Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

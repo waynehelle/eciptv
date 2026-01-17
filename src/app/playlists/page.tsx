@@ -68,35 +68,51 @@ export default function PlaylistsPage() {
         const movies = importedContent.filter(c => c.type === 'movie').length;
         const shows = importedContent.filter(c => c.type === 'show').length;
 
-        const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
-        setDocumentNonBlocking(playlistDocRef, {
-            status: 'success',
-            lastImported: new Date().toLocaleString(),
-            channelCount: channels,
-            movieCount: movies,
-            showCount: shows,
-        }, { merge: true });
-        
-        // Batch delete old content and add new content
-        try {
-          const batch = writeBatch(firestore);
-          const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
-          const oldContentSnapshot = await getDocs(oldContentQuery);
-          oldContentSnapshot.forEach(doc => batch.delete(doc.ref));
-
-          importedContent.forEach(item => {
-              const contentDocRef = doc(firestore, 'content', item.id);
-              batch.set(contentDocRef, item);
-          });
-          await batch.commit();
-        } catch (e) {
-            console.error("Error batch writing content: ", e);
-        }
-
         toast({
             title: "Import Successful",
-            description: `Imported ${channels} channels, ${movies} movies, and ${shows} shows.`,
+            description: `Found ${channels} channels, ${movies} movies, and ${shows} shows. Content sync has started.`,
         });
+        
+        // Batch delete old content and add new content in the background
+        (async () => {
+          try {
+            const batch = writeBatch(firestore);
+            const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
+            const oldContentSnapshot = await getDocs(oldContentQuery);
+            oldContentSnapshot.forEach(doc => batch.delete(doc.ref));
+
+            importedContent.forEach(item => {
+                const contentDocRef = doc(firestore, 'content', item.id);
+                batch.set(contentDocRef, item);
+            });
+            await batch.commit();
+
+            // Update playlist doc on successful completion
+            const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
+            setDocumentNonBlocking(playlistDocRef, {
+                status: 'success',
+                lastImported: new Date().toLocaleString(),
+                channelCount: channels,
+                movieCount: movies,
+                showCount: shows,
+            }, { merge: true });
+
+          } catch (e: any) {
+            console.error("Error during background content sync: ", e);
+            // Update status to failed on error
+            const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
+            setDocumentNonBlocking(playlistDocRef, {
+                status: 'failed',
+                lastImported: new Date().toLocaleString(),
+            }, { merge: true });
+            toast({
+                variant: "destructive",
+                title: "Sync Error",
+                description: "Failed to save updated content to the database.",
+            });
+          }
+        })();
+
     } else {
         const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
         setDocumentNonBlocking(playlistDocRef, {

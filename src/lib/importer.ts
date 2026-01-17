@@ -1,6 +1,30 @@
 
 import { parse } from 'iptv-playlist-parser';
 import type { PlaylistSource, ContentItem } from '@/lib/types';
+import { PlaceHolderImages } from './placeholder-images';
+
+const getPlaceholder = (type: 'tv' | 'movie' | 'show', seed: string): string => {
+    let candidates: {id: string, imageUrl: string}[];
+    if (type === 'tv') {
+        candidates = PlaceHolderImages.filter(p => p.id.startsWith('channel-'));
+    } else if (type === 'movie') {
+        candidates = PlaceHolderImages.filter(p => p.id.startsWith('movie-'));
+    } else { // show
+        candidates = PlaceHolderImages.filter(p => p.id.startsWith('show-'));
+    }
+
+    if (candidates.length === 0) {
+        // Fallback if no specific placeholders are found
+        return `https://picsum.photos/seed/${seed}/400/600`;
+    }
+    
+    // Simple hash function to deterministically pick an image based on the seed
+    const hashCode = (s: string) => s.split('').reduce((a,b) => (((a << 5) - a) + b.charCodeAt(0))|0, 0)
+    const index = Math.abs(hashCode(seed)) % candidates.length;
+    
+    return candidates[index].imageUrl;
+}
+
 
 async function fetchData(url: string, options: RequestInit = {}): Promise<string> {
   const response = await fetch(url, { cache: 'no-store', ...options });
@@ -57,14 +81,19 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
         }
         // 3. If no extension, it's most likely a live TV stream, so we stick with the 'tv' default.
     }
+
+    const rawId = item.tvg?.id || item.url || index;
+    // Firestore document IDs must not contain forward slashes.
+    const safeId = String(rawId).replace(/\//g, '_');
+    const finalId = `${playlistId}_${safeId}`;
     
     return {
-      id: `${playlistId}_${item.tvg?.id || item.url || index}`,
+      id: finalId,
       playlistId: playlistId,
       type: type,
       title: item.name || 'Untitled',
       description: item.name || 'No description available.',
-      posterUrl: item.tvg?.logo || `https://picsum.photos/seed/${playlistId}${index}/400/600`,
+      posterUrl: item.tvg?.logo || getPlaceholder(type, finalId),
       groupId: null,
       originalGroupTitle: item.group?.title || 'Uncategorized',
     };
@@ -87,40 +116,49 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
   const seriesCategoryMap = new Map(seriesCategories.map(c => [c.category_id, c.category_name]));
 
   const liveStreams = await fetchJson<any[]>(`${baseUrl}&action=get_live_streams`, { signal });
-  const channels: ContentItem[] = (liveStreams || []).map(item => ({
-    id: `${playlist.id}_${item.stream_id}`,
-    playlistId: playlist.id,
-    type: 'tv',
-    title: item.name,
-    description: item.name,
-    posterUrl: item.stream_icon || `https://picsum.photos/seed/${playlist.id}${item.stream_id}/400/300`,
-    groupId: null,
-    originalGroupTitle: liveCategoryMap.get(item.category_id) || 'Uncategorized',
-  }));
+  const channels: ContentItem[] = (liveStreams || []).map(item => {
+      const finalId = `${playlist.id}_${item.stream_id}`;
+      return {
+        id: finalId,
+        playlistId: playlist.id,
+        type: 'tv',
+        title: item.name,
+        description: item.name,
+        posterUrl: item.stream_icon || getPlaceholder('tv', finalId),
+        groupId: null,
+        originalGroupTitle: liveCategoryMap.get(item.category_id) || 'Uncategorized',
+    }
+  });
 
   const vodStreams = await fetchJson<any[]>(`${baseUrl}&action=get_vod_streams`, { signal });
-  const movies: ContentItem[] = (vodStreams || []).map(item => ({
-    id: `${playlist.id}_${item.stream_id}`,
-    playlistId: playlist.id,
-    type: 'movie',
-    title: item.name,
-    description: item.name,
-    posterUrl: item.stream_icon || `https://picsum.photos/seed/${playlist.id}${item.stream_id}/400/600`,
-    groupId: null,
-    originalGroupTitle: vodCategoryMap.get(item.category_id) || 'Uncategorized',
-  }));
+  const movies: ContentItem[] = (vodStreams || []).map(item => {
+    const finalId = `${playlist.id}_${item.stream_id}`;
+    return {
+        id: finalId,
+        playlistId: playlist.id,
+        type: 'movie',
+        title: item.name,
+        description: item.name,
+        posterUrl: item.stream_icon || getPlaceholder('movie', finalId),
+        groupId: null,
+        originalGroupTitle: vodCategoryMap.get(item.category_id) || 'Uncategorized',
+    }
+  });
 
   const seriesStreams = await fetchJson<any[]>(`${baseUrl}&action=get_series`, { signal });
-  const shows: ContentItem[] = (seriesStreams || []).map(item => ({
-    id: `${playlist.id}_${item.series_id}`,
-    playlistId: playlist.id,
-    type: 'show',
-    title: item.name,
-    description: item.name,
-    posterUrl: item.cover || `https://picsum.photos/seed/${playlist.id}${item.series_id}/400/600`,
-    groupId: null,
-    originalGroupTitle: seriesCategoryMap.get(item.category_id) || 'Uncategorized',
-  }));
+  const shows: ContentItem[] = (seriesStreams || []).map(item => {
+    const finalId = `${playlist.id}_${item.series_id}`;
+    return {
+        id: finalId,
+        playlistId: playlist.id,
+        type: 'show',
+        title: item.name,
+        description: item.name,
+        posterUrl: item.cover || getPlaceholder('show', finalId),
+        groupId: null,
+        originalGroupTitle: seriesCategoryMap.get(item.category_id) || 'Uncategorized',
+    }
+  });
   
   return [...channels, ...movies, ...shows];
 }

@@ -28,7 +28,7 @@ import { importPlaylist } from '../playlists/actions';
 import { GroupedContentList } from './components/grouped-content-list';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
 import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
-import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, doc, query, where, getDocs, writeBatch, WriteBatch } from 'firebase/firestore';
 import { Progress } from '@/components/ui/progress';
 
 export default function ContentPage() {
@@ -67,6 +67,10 @@ export default function ContentPage() {
       setSelectedPlaylistId('');
     }
   }, [playlists, selectedPlaylistId]);
+  
+  useEffect(() => {
+    setRowSelection({});
+  }, [selectedPlaylistId]);
 
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isCreateGroupDialogOpen, setIsCreateGroupDialogOpen] = useState(false);
@@ -118,6 +122,11 @@ export default function ContentPage() {
     setRowSelection({});
     setIsCreateGroupDialogOpen(false);
     setNewGroupName('');
+    // After creating, set it as selected in the assign dialog
+    setTimeout(() => {
+        setIsAssignDialogOpen(true);
+        setSelectedGroupId(newGroupId);
+    }, 100)
   }
 
   const groupedContent = useMemo(() => {
@@ -154,7 +163,6 @@ export default function ContentPage() {
             const oldDocs = oldContentSnapshot.docs;
 
             const totalSteps = oldDocs.length + importedContent.length;
-            let completedSteps = 0;
 
             const updateProgress = (currentSteps: number) => {
               const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
@@ -164,17 +172,22 @@ export default function ContentPage() {
             updateProgress(0);
 
             const batchSize = 499;
+
+            // Deletion in parallel
+            const deletePromises: Promise<void>[] = [];
             if (oldDocs.length > 0) {
               for (let i = 0; i < oldDocs.length; i += batchSize) {
                 const batch = writeBatch(firestore);
                 const chunk = oldDocs.slice(i, i + batchSize);
                 chunk.forEach(d => batch.delete(d.ref));
-                await batch.commit();
-                completedSteps += chunk.length;
-                updateProgress(completedSteps);
+                deletePromises.push(batch.commit());
               }
             }
+            await Promise.all(deletePromises);
+            updateProgress(oldDocs.length); // Update progress after all deletions
 
+            // Creation in parallel
+            const createPromises: Promise<void>[] = [];
             if (importedContent.length > 0) {
               for (let i = 0; i < importedContent.length; i += batchSize) {
                   const batch = writeBatch(firestore);
@@ -183,11 +196,12 @@ export default function ContentPage() {
                       const contentDocRef = doc(firestore, 'content', item.id);
                       batch.set(contentDocRef, item);
                   });
-                  await batch.commit();
-                  completedSteps += chunk.length;
-                  updateProgress(completedSteps);
+                  createPromises.push(batch.commit());
               }
             }
+            await Promise.all(createPromises);
+            updateProgress(totalSteps); // Update progress to 100% after all creations
+
 
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'success',
@@ -278,7 +292,7 @@ export default function ContentPage() {
 
       <div className="space-y-4">
         <div className="flex items-center gap-4">
-          <Select value={selectedPlaylistId} onValueChange={(value) => { setRowSelection({}); setSelectedPlaylistId(value); }}>
+          <Select value={selectedPlaylistId} onValueChange={setSelectedPlaylistId}>
             <SelectTrigger className="w-full max-w-xs">
               <SelectValue placeholder="Select a playlist..." />
             </SelectTrigger>
@@ -343,7 +357,7 @@ export default function ContentPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <Select onValueChange={setSelectedGroupId}>
+            <Select onValueChange={setSelectedGroupId} value={selectedGroupId || ''}>
                 <SelectTrigger>
                     <SelectValue placeholder="Select a group..." />
                 </SelectTrigger>

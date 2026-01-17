@@ -77,8 +77,7 @@ export default function PlaylistsPage() {
             const oldDocs = oldContentSnapshot.docs;
 
             const totalSteps = oldDocs.length + importedContent.length;
-            let completedSteps = 0;
-
+            
             const updateProgress = (currentSteps: number) => {
               const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
               setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
@@ -87,17 +86,22 @@ export default function PlaylistsPage() {
             updateProgress(0);
 
             const batchSize = 499;
+            
+            // Deletion in parallel
+            const deletePromises: Promise<void>[] = [];
             if (oldDocs.length > 0) {
               for (let i = 0; i < oldDocs.length; i += batchSize) {
                 const batch = writeBatch(firestore);
                 const chunk = oldDocs.slice(i, i + batchSize);
                 chunk.forEach(d => batch.delete(d.ref));
-                await batch.commit();
-                completedSteps += chunk.length;
-                updateProgress(completedSteps);
+                deletePromises.push(batch.commit());
               }
             }
+            await Promise.all(deletePromises);
+            updateProgress(oldDocs.length); // Update progress after all deletions
 
+            // Creation in parallel
+            const createPromises: Promise<void>[] = [];
             if (importedContent.length > 0) {
               for (let i = 0; i < importedContent.length; i += batchSize) {
                   const batch = writeBatch(firestore);
@@ -106,11 +110,11 @@ export default function PlaylistsPage() {
                       const contentDocRef = doc(firestore, 'content', item.id);
                       batch.set(contentDocRef, item);
                   });
-                  await batch.commit();
-                  completedSteps += chunk.length;
-                  updateProgress(completedSteps);
+                  createPromises.push(batch.commit());
               }
             }
+            await Promise.all(createPromises);
+            updateProgress(totalSteps); // Update progress to 100%
 
             setDocumentNonBlocking(playlistDocRef, {
                 status: 'success',

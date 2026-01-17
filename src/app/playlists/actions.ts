@@ -21,7 +21,8 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
     if (contentType && contentType.indexOf("application/json") !== -1) {
         return response.json();
     } else {
-        throw new Error(`Received non-JSON response from ${url}`);
+        const text = await response.text();
+        throw new Error(`Received non-JSON response from ${url}: ${text}`);
     }
 }
 
@@ -67,22 +68,22 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
   });
 }
 
-async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]> {
+async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal): Promise<ContentItem[]> {
   if (!playlist.host || !playlist.username || !playlist.password) {
     throw new Error('Missing Xtream Codes credentials');
   }
   const baseUrl = `${playlist.host}/player_api.php?username=${playlist.username}&password=${playlist.password}`;
 
   // Fetch categories first
-  const liveCategories = await fetchJson<any[]>(`${baseUrl}&action=get_live_categories`) || [];
-  const vodCategories = await fetchJson<any[]>(`${baseUrl}&action=get_vod_categories`) || [];
-  const seriesCategories = await fetchJson<any[]>(`${baseUrl}&action=get_series_categories`) || [];
+  const liveCategories = await fetchJson<any[]>(`${baseUrl}&action=get_live_categories`, { signal }) || [];
+  const vodCategories = await fetchJson<any[]>(`${baseUrl}&action=get_vod_categories`, { signal }) || [];
+  const seriesCategories = await fetchJson<any[]>(`${baseUrl}&action=get_series_categories`, { signal }) || [];
 
   const liveCategoryMap = new Map(liveCategories.map(c => [c.category_id, c.category_name]));
   const vodCategoryMap = new Map(vodCategories.map(c => [c.category_id, c.category_name]));
   const seriesCategoryMap = new Map(seriesCategories.map(c => [c.category_id, c.category_name]));
 
-  const liveStreams = await fetchJson<any[]>(`${baseUrl}&action=get_live_streams`);
+  const liveStreams = await fetchJson<any[]>(`${baseUrl}&action=get_live_streams`, { signal });
   const channels: ContentItem[] = (liveStreams || []).map(item => ({
     id: `${playlist.id}_${item.stream_id}`,
     playlistId: playlist.id,
@@ -94,7 +95,7 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
     originalGroupTitle: liveCategoryMap.get(item.category_id) || 'Uncategorized',
   }));
 
-  const vodStreams = await fetchJson<any[]>(`${baseUrl}&action=get_vod_streams`);
+  const vodStreams = await fetchJson<any[]>(`${baseUrl}&action=get_vod_streams`, { signal });
   const movies: ContentItem[] = (vodStreams || []).map(item => ({
     id: `${playlist.id}_${item.stream_id}`,
     playlistId: playlist.id,
@@ -106,7 +107,7 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
     originalGroupTitle: vodCategoryMap.get(item.category_id) || 'Uncategorized',
   }));
 
-  const seriesStreams = await fetchJson<any[]>(`${baseUrl}&action=get_series`);
+  const seriesStreams = await fetchJson<any[]>(`${baseUrl}&action=get_series`, { signal });
   const shows: ContentItem[] = (seriesStreams || []).map(item => ({
     id: `${playlist.id}_${item.series_id}`,
     playlistId: playlist.id,
@@ -121,7 +122,7 @@ async function getXtreamContent(playlist: PlaylistSource): Promise<ContentItem[]
   return [...channels, ...movies, ...shows];
 }
 
-export async function importPlaylist(playlist: PlaylistSource): Promise<{
+export async function importPlaylist(playlist: PlaylistSource, signal?: AbortSignal): Promise<{
   success: boolean;
   error?: string;
   content?: ContentItem[];
@@ -130,10 +131,10 @@ export async function importPlaylist(playlist: PlaylistSource): Promise<{
     let content: ContentItem[] = [];
 
     if (playlist.type === 'm3u' && playlist.url) {
-      const m3uContent = await fetchData(playlist.url);
+      const m3uContent = await fetchData(playlist.url, { signal });
       content = parseM3u(m3uContent, playlist.id);
     } else if (playlist.type === 'xtream') {
-      content = await getXtreamContent(playlist);
+      content = await getXtreamContent(playlist, signal);
     } else {
       throw new Error('Invalid playlist type or missing URL/credentials.');
     }
@@ -145,6 +146,10 @@ export async function importPlaylist(playlist: PlaylistSource): Promise<{
     return { success: true, content };
   } catch (error: any) {
     console.error(`Import failed for playlist ${playlist.id}:`, error);
+    // Rethrow abort errors so they can be caught by the caller
+    if (error.name === 'AbortError') {
+        throw error;
+    }
     return { success: false, error: error.message || 'An unknown error occurred during import.' };
   }
 }

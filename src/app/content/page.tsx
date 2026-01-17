@@ -140,34 +140,15 @@ export default function ContentPage() {
     };
   }, [content]);
   
-  const processImportResult = async (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }, signal: AbortSignal, previousStatus: PlaylistSource['status']) => {
-    if (!firestore) {
-      setSyncController(null);
-      return;
-    }
+  const processImportResult = async (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }, signal: AbortSignal) => {
+    if (!firestore) return;
     
     const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
 
-    if (signal.aborted) {
-        setDocumentNonBlocking(playlistDocRef, { status: previousStatus, progress: null }, { merge: true });
-        setSyncController(null);
-        return;
-    }
+    if (signal.aborted) throw new Error('Cancelled');
 
     if (!result.success || !result.content) {
-        setDocumentNonBlocking(playlistDocRef, {
-            status: 'failed',
-            lastImported: new Date().toLocaleString(),
-            progress: null,
-        }, { merge: true });
-        
-        toast({
-            variant: "destructive",
-            title: "Sync Failed",
-            description: result.error || "An unknown error occurred.",
-        });
-        setSyncController(null);
-        return;
+        throw new Error(result.error || "An unknown error occurred during import.");
     }
 
     const importedContent = result.content;
@@ -180,102 +161,78 @@ export default function ContentPage() {
         description: `Found ${channels} channels, ${movies} movies, and ${shows} shows. Content sync has started.`,
     });
     
-    (async () => {
-      try {
-        if (signal.aborted) throw new Error('Cancelled');
-        const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
-        const oldContentSnapshot = await getDocs(oldContentQuery);
-        if (signal.aborted) throw new Error('Cancelled');
-        const oldDocs = oldContentSnapshot.docs;
+    if (signal.aborted) throw new Error('Cancelled');
+    const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
+    const oldContentSnapshot = await getDocs(oldContentQuery);
+    if (signal.aborted) throw new Error('Cancelled');
+    const oldDocs = oldContentSnapshot.docs;
 
-        const totalSteps = oldDocs.length + importedContent.length;
+    const totalSteps = oldDocs.length + importedContent.length;
 
-        const updateProgress = (currentSteps: number) => {
-          if (signal.aborted) return;
-          const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
-          setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
-        };
+    const updateProgress = (currentSteps: number) => {
+      if (signal.aborted) throw new Error('Cancelled');
+      const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
+      setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
+    };
+    
+    updateProgress(0);
+
+    const batchSize = 499;
+
+    const commitInParallelChunks = async (createBatchPromises: (() => Promise<void>)[], onProgress: (completedCount: number) => void) => {
+        const promiseChunks: (() => Promise<void>)[][] = [];
+        for (let i = 0; i < createBatchPromises.length; i += 5) {
+            promiseChunks.push(createBatchPromises.slice(i, i + 5));
+        }
         
-        updateProgress(0);
-
-        const batchSize = 499;
-
-        const commitInParallelChunks = async (createBatchPromises: (() => Promise<void>)[], onProgress: (completedCount: number) => void) => {
-            const promiseChunks: (() => Promise<void>)[][] = [];
-            for (let i = 0; i < createBatchPromises.length; i += 5) {
-                promiseChunks.push(createBatchPromises.slice(i, i + 5));
-            }
-            
-            let completedOperations = 0;
-            for (const chunk of promiseChunks) {
-                if (signal.aborted) throw new Error('Cancelled');
-                await Promise.all(chunk.map(p => p()));
-                completedOperations += chunk.length * batchSize;
-                onProgress(completedOperations);
-            }
-        };
-
-        const deleteBatchPromises: (() => Promise<void>)[] = [];
-        if (oldDocs.length > 0) {
-          for (let i = 0; i < oldDocs.length; i += batchSize) {
-            const batch = writeBatch(firestore);
-            const chunk = oldDocs.slice(i, i + batchSize);
-            chunk.forEach(d => batch.delete(d.ref));
-            deleteBatchPromises.push(() => batch.commit());
-          }
+        let completedOperations = 0;
+        for (const chunk of promiseChunks) {
+            if (signal.aborted) throw new Error('Cancelled');
+            await Promise.all(chunk.map(p => p()));
+            completedOperations += chunk.length * batchSize;
+            onProgress(completedOperations);
         }
-        await commitInParallelChunks(deleteBatchPromises, (completed) => updateProgress(Math.min(completed, oldDocs.length)));
+    };
 
-        if (signal.aborted) throw new Error('Cancelled');
-        updateProgress(oldDocs.length);
-
-        const createBatchPromises: (() => Promise<void>)[] = [];
-        if (importedContent.length > 0) {
-          for (let i = 0; i < importedContent.length; i += batchSize) {
-              const batch = writeBatch(firestore);
-              const chunk = importedContent.slice(i, i + batchSize);
-              chunk.forEach(item => {
-                  const contentDocRef = doc(firestore, 'content', item.id);
-                  batch.set(contentDocRef, item);
-              });
-              createBatchPromises.push(() => batch.commit());
-          }
-        }
-        await commitInParallelChunks(createBatchPromises, (completed) => updateProgress(oldDocs.length + Math.min(completed, importedContent.length)));
-        
-        if (signal.aborted) throw new Error('Cancelled');
-        updateProgress(totalSteps);
-
-        setDocumentNonBlocking(playlistDocRef, {
-            status: 'success',
-            lastImported: new Date().toLocaleString(),
-            channelCount: channels,
-            movieCount: movies,
-            showCount: shows,
-            progress: null,
-        }, { merge: true });
-
-      } catch (e: any) {
-        if (e.message === 'Cancelled') {
-             setDocumentNonBlocking(playlistDocRef, { status: previousStatus, progress: null }, { merge: true });
-             toast({ title: "Sync Cancelled" });
-        } else {
-            console.error("Error during background content sync: ", e);
-            setDocumentNonBlocking(playlistDocRef, {
-                status: 'failed',
-                lastImported: new Date().toLocaleString(),
-                progress: null,
-            }, { merge: true });
-            toast({
-                variant: "destructive",
-                title: "Sync Error",
-                description: "Failed to save updated content to the database.",
-            });
-        }
-      } finally {
-        setSyncController(null);
+    const deleteBatchPromises: (() => Promise<void>)[] = [];
+    if (oldDocs.length > 0) {
+      for (let i = 0; i < oldDocs.length; i += batchSize) {
+        const batch = writeBatch(firestore);
+        const chunk = oldDocs.slice(i, i + batchSize);
+        chunk.forEach(d => batch.delete(d.ref));
+        deleteBatchPromises.push(() => batch.commit());
       }
-    })();
+    }
+    await commitInParallelChunks(deleteBatchPromises, (completed) => updateProgress(Math.min(completed, oldDocs.length)));
+
+    if (signal.aborted) throw new Error('Cancelled');
+    updateProgress(oldDocs.length);
+
+    const createBatchPromises: (() => Promise<void>)[] = [];
+    if (importedContent.length > 0) {
+      for (let i = 0; i < importedContent.length; i += batchSize) {
+          const batch = writeBatch(firestore);
+          const chunk = importedContent.slice(i, i + batchSize);
+          chunk.forEach(item => {
+              const contentDocRef = doc(firestore, 'content', item.id);
+              batch.set(contentDocRef, item);
+          });
+          createBatchPromises.push(() => batch.commit());
+      }
+    }
+    await commitInParallelChunks(createBatchPromises, (completed) => updateProgress(oldDocs.length + Math.min(completed, importedContent.length)));
+    
+    if (signal.aborted) throw new Error('Cancelled');
+    updateProgress(totalSteps);
+
+    setDocumentNonBlocking(playlistDocRef, {
+        status: 'success',
+        lastImported: new Date().toLocaleString(),
+        channelCount: channels,
+        movieCount: movies,
+        showCount: shows,
+        progress: null,
+    }, { merge: true });
   }
 
   const handleSync = async () => {
@@ -288,10 +245,32 @@ export default function ContentPage() {
     setSyncController(controller);
 
     const playlistDocRef = doc(firestore, 'playlistSources', selectedPlaylistId);
+    const previousStatus = playlistToSync.status;
     setDocumentNonBlocking(playlistDocRef, { status: 'pending', progress: 0 }, { merge: true });
     
-    const result = await importPlaylist(playlistToSync);
-    processImportResult(selectedPlaylistId, result, controller.signal, playlistToSync.status);
+    try {
+      const result = await importPlaylist(playlistToSync, controller.signal);
+      await processImportResult(selectedPlaylistId, result, controller.signal);
+    } catch (e: any) {
+      if (e.name === 'AbortError' || e.message === 'Cancelled') {
+        setDocumentNonBlocking(playlistDocRef, { status: previousStatus, progress: null }, { merge: true });
+        toast({ title: "Sync Cancelled" });
+      } else {
+        console.error("Sync failed:", e);
+        setDocumentNonBlocking(playlistDocRef, {
+            status: 'failed',
+            lastImported: new Date().toLocaleString(),
+            progress: null,
+        }, { merge: true });
+        toast({
+            variant: "destructive",
+            title: "Sync Error",
+            description: e.message || "An unknown error occurred during sync.",
+        });
+      }
+    } finally {
+      setSyncController(null);
+    }
   };
   
   const handleStopSync = () => {

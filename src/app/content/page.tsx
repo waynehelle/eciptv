@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -102,8 +102,18 @@ export default function ContentPage() {
       show: playlistContent.filter(c => c.type === 'show'),
     };
   };
+
+  const memoizedColumns = useMemo(() => columns(customGroups), [customGroups]);
+
+  const groupedContentByPlaylist = useMemo(() => {
+    const grouped: { [key: string]: { tv: ContentItem[], movie: ContentItem[], show: ContentItem[] } } = {};
+    for (const playlist of playlists) {
+        grouped[playlist.id] = getGroupedContentForPlaylist(playlist.id);
+    }
+    return grouped;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playlists, content]);
   
-  const contentForActivePlaylist = getGroupedContentForPlaylist(activeTab);
 
   if (playlists.length === 0) {
     return (
@@ -133,32 +143,35 @@ export default function ContentPage() {
             <TabsTrigger key={playlist.id} value={playlist.id}>{playlist.name}</TabsTrigger>
           ))}
         </TabsList>
-        {playlists.map(playlist => (
-          <TabsContent key={playlist.id} value={playlist.id} className="space-y-6">
-            {(contentForActivePlaylist.tv.length > 0 || contentForActivePlaylist.movie.length > 0 || contentForActivePlaylist.show.length > 0) ? (
-                 <Tabs defaultValue="tv" className="w-full">
-                    <TabsList>
-                        <TabsTrigger value="tv">TV ({getGroupedContentForPlaylist(playlist.id).tv.length})</TabsTrigger>
-                        <TabsTrigger value="movie">Movies ({getGroupedContentForPlaylist(playlist.id).movie.length})</TabsTrigger>
-                        <TabsTrigger value="show">Shows ({getGroupedContentForPlaylist(playlist.id).show.length})</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="tv">
-                        <ContentDataTable columns={columns(customGroups)} data={getGroupedContentForPlaylist(playlist.id).tv} rowSelection={rowSelection} setRowSelection={setRowSelection} />
-                    </TabsContent>
-                    <TabsContent value="movie">
-                        <ContentDataTable columns={columns(customGroups)} data={getGroupedContentForPlaylist(playlist.id).movie} rowSelection={rowSelection} setRowSelection={setRowSelection} />
-                    </TabsContent>
-                     <TabsContent value="show">
-                        <ContentDataTable columns={columns(customGroups)} data={getGroupedContentForPlaylist(playlist.id).show} rowSelection={rowSelection} setRowSelection={setRowSelection} />
-                    </TabsContent>
-                 </Tabs>
-            ) : (
-                <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
-                    <p className="text-muted-foreground">No content found for this playlist.</p>
-                </div>
-            )}
-          </TabsContent>
-        ))}
+        {playlists.map(playlist => {
+          const contentForPlaylist = groupedContentByPlaylist[playlist.id] || { tv: [], movie: [], show: [] };
+          return (
+            <TabsContent key={playlist.id} value={playlist.id} className="space-y-6">
+              {(contentForPlaylist.tv.length > 0 || contentForPlaylist.movie.length > 0 || contentForPlaylist.show.length > 0) ? (
+                  <Tabs defaultValue="tv" className="w-full">
+                      <TabsList>
+                          <TabsTrigger value="tv">TV ({contentForPlaylist.tv.length})</TabsTrigger>
+                          <TabsTrigger value="movie">Movies ({contentForPlaylist.movie.length})</TabsTrigger>
+                          <TabsTrigger value="show">Shows ({contentForPlaylist.show.length})</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="tv">
+                          <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.tv} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                      </TabsContent>
+                      <TabsContent value="movie">
+                          <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.movie} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                      </TabsContent>
+                      <TabsContent value="show">
+                          <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.show} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                      </TabsContent>
+                  </Tabs>
+              ) : (
+                  <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
+                      <p className="text-muted-foreground">No content found for this playlist.</p>
+                  </div>
+              )}
+            </TabsContent>
+          )
+        })}
       </Tabs>
       
       <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>

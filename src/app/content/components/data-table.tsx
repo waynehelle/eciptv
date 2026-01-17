@@ -52,10 +52,11 @@ export function ContentDataTable<TData, TValue>({
     enableRowSelection: true,
   });
   
+  const { toggleAllPageRowsSelected } = table;
   React.useEffect(() => {
     // Reset selection when data changes
-    table.toggleAllRowsSelected(false);
-  }, [data, table]);
+    toggleAllPageRowsSelected(false);
+  }, [data, toggleAllPageRowsSelected]);
 
   return (
     <div>

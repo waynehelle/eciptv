@@ -3,6 +3,17 @@ import { parse } from 'iptv-playlist-parser';
 import type { PlaylistSource, ContentItem } from '@/lib/types';
 import { PlaceHolderImages } from './placeholder-images';
 
+function isValidHttpUrl(string: string | undefined | null): boolean {
+    if (!string) return false;
+    let url;
+    try {
+        url = new URL(string);
+    } catch (_) {
+        return false;
+    }
+    return url.protocol === 'http:' || url.protocol === 'https:';
+}
+
 const getPlaceholder = (type: 'tv' | 'movie' | 'show', seed: string): string => {
     let candidates: {id: string, imageUrl: string}[];
     if (type === 'tv') {
@@ -86,6 +97,7 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
     // Firestore document IDs must not contain forward slashes.
     const safeId = String(rawId).replace(/\//g, '_');
     const finalId = `${playlistId}_${safeId}`;
+    const poster = item.tvg?.logo;
     
     return {
       id: finalId,
@@ -93,7 +105,7 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
       type: type,
       title: item.name || 'Untitled',
       description: item.name || 'No description available.',
-      posterUrl: item.tvg?.logo || getPlaceholder(type, finalId),
+      posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder(type, finalId),
       groupId: null,
       originalGroupTitle: item.group?.title || 'Uncategorized',
     };
@@ -118,13 +130,14 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
   const liveStreams = await fetchJson<any[]>(`${baseUrl}&action=get_live_streams`, { signal });
   const channels: ContentItem[] = (liveStreams || []).map(item => {
       const finalId = `${playlist.id}_${item.stream_id}`;
+      const poster = item.stream_icon;
       return {
         id: finalId,
         playlistId: playlist.id,
         type: 'tv',
         title: item.name || 'Untitled Channel',
         description: item.name || 'No description available.',
-        posterUrl: item.stream_icon || getPlaceholder('tv', finalId),
+        posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder('tv', finalId),
         groupId: null,
         originalGroupTitle: liveCategoryMap.get(item.category_id) || 'Uncategorized',
     }
@@ -133,13 +146,14 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
   const vodStreams = await fetchJson<any[]>(`${baseUrl}&action=get_vod_streams`, { signal });
   const movies: ContentItem[] = (vodStreams || []).map(item => {
     const finalId = `${playlist.id}_${item.stream_id}`;
+    const poster = item.stream_icon;
     return {
         id: finalId,
         playlistId: playlist.id,
         type: 'movie',
         title: item.name || 'Untitled Movie',
         description: item.name || 'No description available.',
-        posterUrl: item.stream_icon || getPlaceholder('movie', finalId),
+        posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder('movie', finalId),
         groupId: null,
         originalGroupTitle: vodCategoryMap.get(item.category_id) || 'Uncategorized',
     }
@@ -148,13 +162,14 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
   const seriesStreams = await fetchJson<any[]>(`${baseUrl}&action=get_series`, { signal });
   const shows: ContentItem[] = (seriesStreams || []).map(item => {
     const finalId = `${playlist.id}_${item.series_id}`;
+    const poster = item.cover;
     return {
         id: finalId,
         playlistId: playlist.id,
         type: 'show',
         title: item.name || 'Untitled Show',
         description: item.name || 'No description available.',
-        posterUrl: item.cover || getPlaceholder('show', finalId),
+        posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder('show', finalId),
         groupId: null,
         originalGroupTitle: seriesCategoryMap.get(item.category_id) || 'Uncategorized',
     }

@@ -31,15 +31,15 @@ import type { UserAccount, Package as PackageType, PlaylistSource, AdminActivity
 import { recentActivities } from '@/lib/data'; // Keep using mock data for now
 
 export default function DashboardPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
 
-  const usersQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const usersQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'users') : null), [firestore, isUserLoading]);
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserAccount>(usersQuery);
 
-  const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'packages') : null), [firestore]);
+  const packagesQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'packages') : null), [firestore, isUserLoading]);
   const { data: packages, isLoading: isLoadingPackages } = useCollection<PackageType>(packagesQuery);
   
-  const playlistsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'playlistSources') : null), [firestore]);
+  const playlistsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'playlistSources') : null), [firestore, isUserLoading]);
   const { data: playlists, isLoading: isLoadingPlaylists } = useCollection<PlaylistSource>(playlistsQuery);
 
   const stats = useMemo(() => {
@@ -54,7 +54,7 @@ export default function DashboardPage() {
     }
   }, [users, packages, playlists]);
 
-  const isLoading = isLoadingUsers || isLoadingPackages || isLoadingPlaylists;
+  const isLoading = isUserLoading || isLoadingUsers || isLoadingPackages || isLoadingPlaylists;
 
   return (
     <div className="space-y-8">

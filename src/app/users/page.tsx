@@ -11,9 +11,9 @@ import type { UserAccount } from '@/lib/types';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 
 export default function UsersPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
 
-  const usersQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const usersQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'users') : null), [firestore, isUserLoading]);
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserAccount>(usersQuery);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function UsersPage() {
           Create User
         </Button>
       </PageHeader>
-      <DataTable columns={columns} data={users || []} isLoading={isLoadingUsers} />
+      <DataTable columns={columns} data={users || []} isLoading={isLoadingUsers || isUserLoading} />
     </div>
   );
 }

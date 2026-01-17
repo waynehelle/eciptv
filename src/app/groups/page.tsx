@@ -14,10 +14,11 @@ import { collection, doc, writeBatch } from 'firebase/firestore';
 
 
 export default function GroupsPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
 
-  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const customGroupsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'customGroups') : null), [firestore, isUserLoading]);
   const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
+  const isLoading = isUserLoading || isLoadingCustomGroups;
 
   useEffect(() => {
     // Seed initial data if the collection is empty
@@ -46,8 +47,8 @@ export default function GroupsPage() {
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {isLoadingCustomGroups && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
-        {customGroups?.map((group) => (
+        {isLoading && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
+        {!isLoading && customGroups?.map((group) => (
           <Card key={group.id}>
             <CardHeader>
               <CardTitle>{group.name}</CardTitle>
@@ -73,14 +74,16 @@ export default function GroupsPage() {
             </CardContent>
           </Card>
         ))}
-        <Card className="flex items-center justify-center border-2 border-dashed">
-            <Button variant="ghost" className="h-full w-full" onClick={() => alert('Creating new groups is handled on the Content page.')}>
-                <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <Plus className="h-8 w-8" />
-                    <span className="text-sm font-medium">Create New Group</span>
-                </div>
-            </Button>
-        </Card>
+        {!isLoading && (
+          <Card className="flex items-center justify-center border-2 border-dashed">
+              <Button variant="ghost" className="h-full w-full" onClick={() => alert('Creating new groups is handled on the Content page.')}>
+                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                      <Plus className="h-8 w-8" />
+                      <span className="text-sm font-medium">Create New Group</span>
+                  </div>
+              </Button>
+          </Card>
+        )}
       </div>
     </div>
   );

@@ -12,14 +12,16 @@ import type { Package as PackageType, CustomGroup } from '@/lib/types';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 
 export default function PackagesPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
 
-  const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'packages') : null), [firestore]);
+  const packagesQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'packages') : null), [firestore, isUserLoading]);
   const { data: packages, isLoading: isLoadingPackages } = useCollection<PackageType>(packagesQuery);
   
-  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const customGroupsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'customGroups') : null), [firestore, isUserLoading]);
   const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
   
+  const isLoading = isUserLoading || isLoadingPackages || isLoadingCustomGroups;
+
   useEffect(() => {
     // Seed initial data
     if (firestore && !isLoadingPackages && packages?.length === 0) {
@@ -56,9 +58,9 @@ export default function PackagesPage() {
       </PageHeader>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {(isLoadingPackages || isLoadingCustomGroups) && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
+        {isLoading && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
 
-        {packages?.map((pkg) => (
+        {!isLoading && packages?.map((pkg) => (
           <Card key={pkg.id}>
             <CardHeader>
                 <div className="flex items-start justify-between">
@@ -101,14 +103,16 @@ export default function PackagesPage() {
             </CardFooter>
           </Card>
         ))}
-        <Card className="flex items-center justify-center border-2 border-dashed">
-            <Button variant="ghost" className="h-full w-full">
-                <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <Plus className="h-8 w-8" />
-                    <span className="text-sm font-medium">Create New Package</span>
-                </div>
-            </Button>
-        </Card>
+        {!isLoading && (
+            <Card className="flex items-center justify-center border-2 border-dashed">
+                <Button variant="ghost" className="h-full w-full">
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                        <Plus className="h-8 w-8" />
+                        <span className="text-sm font-medium">Create New Package</span>
+                    </div>
+                </Button>
+            </Card>
+        )}
       </div>
     </div>
   );

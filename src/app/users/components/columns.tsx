@@ -66,15 +66,21 @@ export const columns: ColumnDef<UserAccount>[] = [
     accessorKey: 'assignedPackageIds',
     header: 'Packages',
     cell: ({ row }) => {
-      const { firestore } = useFirebase();
-      const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'packages') : null), [firestore]);
-      const { data: packages } = useCollection<PackageType>(packagesQuery);
+      const { firestore, isUserLoading } = useFirebase();
+      const packagesQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'packages') : null), [firestore, isUserLoading]);
+      const { data: packages, isLoading } = useCollection<PackageType>(packagesQuery);
       
       const packageIds = row.getValue('assignedPackageIds') as string[];
-      const userPackages = packages?.filter(p => packageIds.includes(p.id));
+      
+      if (isLoading || isUserLoading || !packages) {
+        return <Badge variant="outline">Loading...</Badge>;
+      }
+
+      const userPackages = packages.filter(p => packageIds.includes(p.id));
+      
       return (
         <div className="flex flex-wrap gap-1">
-          {userPackages?.map(p => <Badge key={p.id} variant="outline">{p.name}</Badge>)}
+          {userPackages.length > 0 ? userPackages.map(p => <Badge key={p.id} variant="outline">{p.name}</Badge>) : <span className="text-xs text-muted-foreground">No packages</span>}
         </div>
       )
     },

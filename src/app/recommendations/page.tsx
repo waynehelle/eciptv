@@ -8,19 +8,19 @@ import { collection } from 'firebase/firestore';
 import { Loader2 } from 'lucide-react';
 
 export default function RecommendationsPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
 
-  const usersQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const usersQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'users') : null), [firestore, isUserLoading]);
   const { data: users, isLoading: isLoadingUsers } = useCollection<UserAccount>(usersQuery);
 
-  const contentQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'content') : null), [firestore]);
+  const contentQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'content') : null), [firestore, isUserLoading]);
   const { data: contentCatalog, isLoading: isLoadingContent } = useCollection<ContentItem>(contentQuery);
 
-  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const customGroupsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'customGroups') : null), [firestore, isUserLoading]);
   const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
 
 
-  const isLoading = isLoadingUsers || isLoadingContent || isLoadingCustomGroups;
+  const isLoading = isUserLoading || isLoadingUsers || isLoadingContent || isLoadingCustomGroups;
 
   return (
     <div className="space-y-8">

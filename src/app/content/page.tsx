@@ -31,22 +31,22 @@ import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking, ad
 import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
 
 export default function ContentPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
   const { toast } = useToast();
 
   // Fetching data from Firestore
-  const playlistsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'playlistSources') : null), [firestore]);
+  const playlistsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'playlistSources') : null), [firestore, isUserLoading]);
   const { data: playlists, isLoading: isLoadingPlaylists } = useCollection<PlaylistSource>(playlistsQuery);
 
-  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const customGroupsQuery = useMemoFirebase(() => (firestore && !isUserLoading ? collection(firestore, 'customGroups') : null), [firestore, isUserLoading]);
   const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
   
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('');
   
   const contentQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedPlaylistId) return null;
+    if (!firestore || !selectedPlaylistId || isUserLoading) return null;
     return query(collection(firestore, 'content'), where('playlistId', '==', selectedPlaylistId));
-  }, [firestore, selectedPlaylistId]);
+  }, [firestore, selectedPlaylistId, isUserLoading]);
   const { data: content, isLoading: isLoadingContent } = useCollection<ContentItem>(contentQuery);
   
   const [rowSelection, setRowSelection] = useState({});
@@ -209,13 +209,26 @@ export default function ContentPage() {
     const result = await importPlaylist(playlistToSync);
     await processImportResult(selectedPlaylistId, result);
   };
+  
+  const isLoadingInitialData = isUserLoading || isLoadingPlaylists;
+
+  if (isLoadingInitialData) {
+    return (
+        <div className="space-y-8">
+            <PageHeader title="Content Management" description="Organize and assign content from your playlists to custom groups." />
+            <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        </div>
+    )
+  }
 
   if (!playlists || playlists.length === 0) {
     return (
         <div className="space-y-8">
             <PageHeader title="Content Management" description="Organize and assign content from your playlists to custom groups." />
             <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
-                {isLoadingPlaylists ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-muted-foreground">No playlists found. Please import a playlist first.</p>}
+                <p className="text-muted-foreground">No playlists found. Please import a playlist first.</p>
             </div>
         </div>
     )
@@ -250,7 +263,7 @@ export default function ContentPage() {
       </div>
 
       {selectedPlaylistId && (
-        (isLoadingContent) ? (
+        (isLoadingContent || isUserLoading) ? (
             <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
                 <Loader2 className="h-8 w-8 animate-spin" />
             </div>

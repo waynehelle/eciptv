@@ -18,13 +18,14 @@ import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/no
 
 
 export default function PlaylistsPage() {
-  const { firestore } = useFirebase();
+  const { firestore, isUserLoading } = useFirebase();
 
   const playlistsQuery = useMemoFirebase(
-    () => (firestore ? collection(firestore, 'playlistSources') : null),
-    [firestore]
+    () => (firestore && !isUserLoading ? collection(firestore, 'playlistSources') : null),
+    [firestore, isUserLoading]
   );
   const { data: playlists, isLoading: isLoadingPlaylists } = useCollection<PlaylistSource>(playlistsQuery);
+  const isLoading = isUserLoading || isLoadingPlaylists;
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState<PlaylistSource | null>(null);
@@ -199,8 +200,8 @@ export default function PlaylistsPage() {
       </PageHeader>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {isLoadingPlaylists && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
-        {playlists?.map((playlist) => (
+        {isLoading && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
+        {!isLoading && playlists?.map((playlist) => (
           <Card key={playlist.id}>
             <CardHeader className="flex flex-row items-start justify-between">
               <div>
@@ -261,14 +262,16 @@ export default function PlaylistsPage() {
             </CardFooter>
           </Card>
         ))}
-         <Card className="flex items-center justify-center border-2 border-dashed">
-            <Button variant="ghost" className="h-full w-full" onClick={() => handleOpenDialog()}>
-                <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <Plus className="h-8 w-8" />
-                    <span className="text-sm font-medium">Import New Playlist</span>
-                </div>
-            </Button>
-        </Card>
+         {!isLoading && (
+            <Card className="flex items-center justify-center border-2 border-dashed">
+                <Button variant="ghost" className="h-full w-full" onClick={() => handleOpenDialog()}>
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                        <Plus className="h-8 w-8" />
+                        <span className="text-sm font-medium">Import New Playlist</span>
+                    </div>
+                </Button>
+            </Card>
+         )}
       </div>
        <PlaylistDialog 
         isOpen={isDialogOpen}

@@ -21,40 +21,42 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { RefreshCw, Loader2 } from 'lucide-react';
 
 import { playlists as initialPlaylists, initialContentByPlaylist, customGroups as initialCustomGroups, ageRatings } from '@/lib/data';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
 import useLocalStorage from '@/hooks/use-local-storage';
+import { useToast } from '@/hooks/use-toast';
+import { importPlaylist } from '../playlists/actions';
 
 import { ContentDataTable } from './components/data-table';
 import { columns } from './components/columns';
 
 export default function ContentPage() {
-  const [playlists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
+  const [playlists, setPlaylists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
   const [content, setContent] = useLocalStorage<{ [key: string]: ContentItem[] }>('contentByPlaylist', initialContentByPlaylist);
   const [customGroups, setCustomGroups] = useLocalStorage<CustomGroup[]>('customGroups', initialCustomGroups);
   
   const [rowSelection, setRowSelection] = useState({});
-  const [activeTab, setActiveTab] = useState('');
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState('');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const { toast } = useToast();
   
   useEffect(() => {
     if (playlists.length > 0) {
-      // If active tab is no longer in playlists, or if no active tab is set, default to the first playlist.
-      if (!activeTab || !playlists.some(p => p.id === activeTab)) {
-        setActiveTab(playlists[0].id);
-        setRowSelection({}); // Reset selection when playlist changes
+      if (!selectedPlaylistId || !playlists.some(p => p.id === selectedPlaylistId)) {
+        setSelectedPlaylistId(playlists[0].id);
+        setRowSelection({});
       }
     } else {
-      // If there are no playlists, clear the active tab.
-      setActiveTab('');
+      setSelectedPlaylistId('');
     }
-  }, [playlists, activeTab]);
+  }, [playlists, selectedPlaylistId]);
 
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isCreateGroupDialogOpen, setIsCreateGroupDialogOpen] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
 
-  // New group state
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupAgeRating, setNewGroupAgeRating] = useState<AgeRating>('ADULT');
   const [newGroupKind, setNewGroupKind] = useState<CustomGroup['kind']>('tv');
@@ -124,6 +126,53 @@ export default function ContentPage() {
     return grouped;
   }, [playlists, getGroupedContentForPlaylist]);
   
+  const processImportResult = (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }) => {
+    if (result.success && result.content) {
+        const importedContent = result.content;
+        const channels = importedContent.filter(c => c.type === 'tv').length;
+        const movies = importedContent.filter(c => c.type === 'movie').length;
+        const shows = importedContent.filter(c => c.type === 'show').length;
+
+        setPlaylists(prev => prev.map(p => 
+            p.id === playlistId
+            ? { ...p, status: 'success', lastImported: new Date().toLocaleString(), channelCount: channels, movieCount: movies, showCount: shows } 
+            : p
+        ));
+        
+        setContent(prev => ({...prev, [playlistId]: importedContent}));
+
+        toast({
+            title: "Sync Successful",
+            description: `Imported ${channels} channels, ${movies} movies, and ${shows} shows.`,
+        });
+    } else {
+        setPlaylists(prev => prev.map(p => 
+            p.id === playlistId
+            ? { ...p, status: 'failed', lastImported: new Date().toLocaleString() } 
+            : p
+        ));
+        
+        toast({
+            variant: "destructive",
+            title: "Sync Failed",
+            description: result.error || "An unknown error occurred.",
+        });
+    }
+    setIsSyncing(false);
+  }
+
+  const handleSync = async () => {
+    if (!selectedPlaylistId) return;
+
+    const playlistToSync = playlists.find(p => p.id === selectedPlaylistId);
+    if (!playlistToSync) return;
+
+    setIsSyncing(true);
+    setPlaylists(prev => prev.map(p => p.id === selectedPlaylistId ? { ...p, status: 'pending' } : p));
+    
+    const result = await importPlaylist(playlistToSync);
+    processImportResult(selectedPlaylistId, result);
+  };
 
   if (playlists.length === 0) {
     return (
@@ -135,6 +184,8 @@ export default function ContentPage() {
         </div>
     )
   }
+  
+  const contentForPlaylist = groupedContentByPlaylist[selectedPlaylistId] || { tv: [], movie: [], show: [] };
 
   return (
     <div className="space-y-8">
@@ -147,42 +198,47 @@ export default function ContentPage() {
         </Button>
       </PageHeader>
 
-      <Tabs value={activeTab} onValueChange={(value) => { setRowSelection({}); setActiveTab(value); }} className="w-full">
-        <TabsList>
-          {playlists.map(playlist => (
-            <TabsTrigger key={playlist.id} value={playlist.id}>{playlist.name}</TabsTrigger>
-          ))}
-        </TabsList>
-        {playlists.map(playlist => {
-          const contentForPlaylist = groupedContentByPlaylist[playlist.id] || { tv: [], movie: [], show: [] };
-          return (
-            <TabsContent key={playlist.id} value={playlist.id} className="space-y-6">
-              {(contentForPlaylist.tv.length > 0 || contentForPlaylist.movie.length > 0 || contentForPlaylist.show.length > 0) ? (
-                  <Tabs defaultValue="tv" className="w-full" onValueChange={() => setRowSelection({})}>
-                      <TabsList>
-                          <TabsTrigger value="tv">TV ({contentForPlaylist.tv.length})</TabsTrigger>
-                          <TabsTrigger value="movie">Movies ({contentForPlaylist.movie.length})</TabsTrigger>
-                          <TabsTrigger value="show">Shows ({contentForPlaylist.show.length})</TabsTrigger>
-                      </TabsList>
-                      <TabsContent value="tv">
-                          <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.tv} rowSelection={rowSelection} setRowSelection={setRowSelection} />
-                      </TabsContent>
-                      <TabsContent value="movie">
-                          <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.movie} rowSelection={rowSelection} setRowSelection={setRowSelection} />
-                      </TabsContent>
-                      <TabsContent value="show">
-                          <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.show} rowSelection={rowSelection} setRowSelection={setRowSelection} />
-                      </TabsContent>
-                  </Tabs>
-              ) : (
-                  <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
-                      <p className="text-muted-foreground">No content found for this playlist.</p>
-                  </div>
-              )}
-            </TabsContent>
-          )
-        })}
-      </Tabs>
+      <div className="flex items-center gap-4">
+        <Select value={selectedPlaylistId} onValueChange={(value) => { setRowSelection({}); setSelectedPlaylistId(value); }}>
+          <SelectTrigger className="w-full max-w-xs">
+            <SelectValue placeholder="Select a playlist..." />
+          </SelectTrigger>
+          <SelectContent>
+            {playlists.map(playlist => (
+              <SelectItem key={playlist.id} value={playlist.id}>{playlist.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button variant="outline" onClick={handleSync} disabled={!selectedPlaylistId || isSyncing}>
+          {isSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+          Sync Content
+        </Button>
+      </div>
+
+      {selectedPlaylistId && (
+        (contentForPlaylist.tv.length > 0 || contentForPlaylist.movie.length > 0 || contentForPlaylist.show.length > 0) ? (
+            <Tabs defaultValue="tv" className="w-full" onValueChange={() => setRowSelection({})}>
+                <TabsList>
+                    <TabsTrigger value="tv">TV ({contentForPlaylist.tv.length})</TabsTrigger>
+                    <TabsTrigger value="movie">Movies ({contentForPlaylist.movie.length})</TabsTrigger>
+                    <TabsTrigger value="show">Shows ({contentForPlaylist.show.length})</TabsTrigger>
+                </TabsList>
+                <TabsContent value="tv">
+                    <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.tv} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                </TabsContent>
+                <TabsContent value="movie">
+                    <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.movie} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                </TabsContent>
+                <TabsContent value="show">
+                    <ContentDataTable columns={memoizedColumns} data={contentForPlaylist.show} rowSelection={rowSelection} setRowSelection={setRowSelection} />
+                </TabsContent>
+            </Tabs>
+        ) : (
+            <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
+                <p className="text-muted-foreground">No content found for this playlist. Try syncing.</p>
+            </div>
+        )
+      )}
       
       <Dialog open={isAssignDialogOpen} onOpenChange={setIsAssignDialogOpen}>
         <DialogContent>

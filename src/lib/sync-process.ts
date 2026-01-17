@@ -43,61 +43,51 @@ export async function runContentSync(
     const oldDocs = oldContentSnapshot.docs;
 
     const totalSteps = oldDocs.length + importedContent.length;
+    let completedSteps = 0;
 
-    const updateProgress = (currentSteps: number) => {
+    const updateProgress = () => {
       if (signal.aborted) throw new Error('Cancelled');
-      const progress = totalSteps > 0 ? Math.min(Math.round((currentSteps / totalSteps) * 100), 100) : 100;
+      const progress = totalSteps > 0 ? Math.min(Math.round((completedSteps / totalSteps) * 100), 100) : 100;
       setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
     };
     
-    updateProgress(0);
+    updateProgress();
 
     const batchSize = 499;
 
-    const commitInParallelChunks = async (createBatchPromises: (() => Promise<void>)[], progressOffset: number) => {
-        const promiseChunks: (() => Promise<void>)[][] = [];
-        for (let i = 0; i < createBatchPromises.length; i += 5) {
-            promiseChunks.push(createBatchPromises.slice(i, i + 5));
-        }
-        
-        let completedDocs = 0;
-        for (const chunk of promiseChunks) {
+    const commitBatchesSequentially = async (docList: any[], operation: 'delete' | 'create') => {
+        for (let i = 0; i < docList.length; i += batchSize) {
             if (signal.aborted) throw new Error('Cancelled');
-            await Promise.all(chunk.map(p => p()));
-            completedDocs += chunk.length * batchSize;
-            updateProgress(progressOffset + completedDocs);
+            const batch = writeBatch(firestore);
+            const chunk = docList.slice(i, i + batchSize);
+
+            if (operation === 'delete') {
+                chunk.forEach(d => batch.delete(d.ref));
+            } else { // create
+                chunk.forEach(item => {
+                    const contentDocRef = doc(firestore, 'content', item.id);
+                    batch.set(contentDocRef, item);
+                });
+            }
+            
+            await batch.commit();
+            completedSteps += chunk.length;
+            updateProgress();
         }
     };
 
+
     if (oldDocs.length > 0) {
-        const deleteBatchPromises: (() => Promise<void>)[] = [];
-        for (let i = 0; i < oldDocs.length; i += batchSize) {
-          const batch = writeBatch(firestore);
-          const chunk = oldDocs.slice(i, i + batchSize);
-          chunk.forEach(d => batch.delete(d.ref));
-          deleteBatchPromises.push(() => batch.commit());
-        }
-        await commitInParallelChunks(deleteBatchPromises, 0);
+        await commitBatchesSequentially(oldDocs, 'delete');
     }
     
     if (signal.aborted) throw new Error('Cancelled');
     
     if (importedContent.length > 0) {
-        const createBatchPromises: (() => Promise<void>)[] = [];
-        for (let i = 0; i < importedContent.length; i += batchSize) {
-            const batch = writeBatch(firestore);
-            const chunk = importedContent.slice(i, i + batchSize);
-            chunk.forEach(item => {
-                const contentDocRef = doc(firestore, 'content', item.id);
-                batch.set(contentDocRef, item);
-            });
-            createBatchPromises.push(() => batch.commit());
-        }
-        await commitInParallelChunks(createBatchPromises, oldDocs.length);
+        await commitBatchesSequentially(importedContent, 'create');
     }
     
     if (signal.aborted) throw new Error('Cancelled');
-    updateProgress(totalSteps);
 
     setDocumentNonBlocking(playlistDocRef, {
         status: 'success',

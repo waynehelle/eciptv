@@ -1,23 +1,40 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { customGroups as initialCustomGroups, ageRatings } from '@/lib/data';
 import type { CustomGroup } from '@/lib/types';
-import { Plus } from 'lucide-react';
-import useLocalStorage from '@/hooks/use-local-storage';
+import { Plus, Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
+import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+
 
 export default function GroupsPage() {
-  const [customGroups, setCustomGroups] = useLocalStorage<CustomGroup[]>('customGroups', initialCustomGroups);
+  const { firestore } = useFirebase();
+
+  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
+
+  useEffect(() => {
+    // Seed initial data if the collection is empty
+    if (firestore && !isLoadingCustomGroups && customGroups && customGroups.length === 0) {
+      const batch = writeBatch(firestore);
+      initialCustomGroups.forEach(cg => {
+        const docRef = doc(firestore, 'customGroups', cg.id);
+        batch.set(docRef, cg);
+      });
+      batch.commit();
+    }
+  }, [firestore, isLoadingCustomGroups, customGroups]);
 
   const handleAgeRatingChange = (groupId: string, newAgeRating: CustomGroup['ageRating']) => {
-    setCustomGroups(
-      customGroups.map(cg => cg.id === groupId ? { ...cg, ageRating: newAgeRating } : cg)
-    );
+    if (!firestore) return;
+    const docRef = doc(firestore, 'customGroups', groupId);
+    setDocumentNonBlocking(docRef, { ageRating: newAgeRating }, { merge: true });
   };
 
   return (
@@ -29,7 +46,8 @@ export default function GroupsPage() {
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {customGroups.map((group) => (
+        {isLoadingCustomGroups && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
+        {customGroups?.map((group) => (
           <Card key={group.id}>
             <CardHeader>
               <CardTitle>{group.name}</CardTitle>

@@ -121,26 +121,40 @@
       "description": "Represents a package of content (e.g., TV package, Movie package).",
       "properties": {
         "id": {
-          "type": "string",
-          "description": "Unique identifier for the package."
+          "type": "string"
         },
         "name": {
-          "type": "string",
-          "description": "Name of the package."
+          "type": "string"
         },
-        "description": {
+        "kind": {
           "type": "string",
-          "description": "Description of the package."
+          "enum": [
+            "tv",
+            "movie",
+            "show",
+            "mixed"
+          ]
         },
-        "enabled": {
-          "type": "boolean",
-          "description": "Indicates whether the package is enabled."
+        "status": {
+          "type": "string",
+          "enum": [
+            "enabled",
+            "disabled"
+          ]
+        },
+        "customGroupIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "id",
         "name",
-        "enabled"
+        "kind",
+        "status",
+        "customGroupIds"
       ]
     },
     "PackageGroup": {
@@ -175,32 +189,41 @@
       "description": "Represents a user account.",
       "properties": {
         "id": {
-          "type": "string",
-          "description": "Unique identifier for the user account."
+          "type": "string"
         },
-        "username": {
-          "type": "string",
-          "description": "Username of the user account."
+        "name": {
+          "type": "string"
         },
         "email": {
           "type": "string",
-          "description": "Email address of the user account.",
           "format": "email"
         },
-        "blocked": {
-          "type": "boolean",
-          "description": "Indicates whether the user is blocked from accessing content."
-        },
-        "profilePin": {
+        "status": {
           "type": "string",
-          "description": "PIN for user profiles (optional, use with caution and proper encryption)."
+          "enum": [
+            "active",
+            "blocked"
+          ]
+        },
+        "assignedPackageIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lastSeen": {
+          "type": "string"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri"
         }
       },
       "required": [
         "id",
-        "username",
+        "name",
         "email",
-        "blocked"
+        "status"
       ]
     },
     "UserPackage": {
@@ -256,6 +279,60 @@
         "userAccountId",
         "name",
         "ageGroup"
+      ]
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "type": "object",
+      "description": "Represents a piece of content like a TV channel, movie, or show.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the content item."
+        },
+        "playlistId": {
+          "type": "string",
+          "description": "Reference to the PlaylistSource."
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of content.",
+          "enum": [
+            "tv",
+            "movie",
+            "show"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the content."
+        },
+        "description": {
+          "type": "string",
+          "description": "A short description of the content."
+        },
+        "posterUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL for the content's poster image."
+        },
+        "groupId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Reference to the CustomGroup this content belongs to."
+        },
+        "originalGroupTitle": {
+          "type": "string",
+          "description": "The original group title from the playlist."
+        }
+      },
+      "required": [
+        "id",
+        "playlistId",
+        "type",
+        "title"
       ]
     }
   },
@@ -415,6 +492,22 @@
             {
               "name": "userProfileId",
               "description": "Unique identifier for the user profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/content/{contentId}",
+        "definition": {
+          "entityName": "ContentItem",
+          "schema": {
+            "$ref": "#/backend/entities/ContentItem"
+          },
+          "description": "Stores all content items from all playlists.",
+          "params": [
+            {
+              "name": "contentId",
+              "description": "Unique identifier for the content item."
             }
           ]
         }

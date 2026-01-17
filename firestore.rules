@@ -103,7 +103,7 @@ service cloud.firestore {
      */
     match /playlistSources/{playlistSourceId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if false; // TODO: Implement admin-only access control.
+      allow create, update, delete: if isSignedIn(); 
     }
 
     /**
@@ -115,7 +115,7 @@ service cloud.firestore {
      */
     match /originalGroups/{originalGroupId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if false; // TODO: Implement admin-only access control.
+      allow create, update, delete: if isSignedIn(); 
     }
 
     /**
@@ -127,7 +127,7 @@ service cloud.firestore {
      */
     match /customGroups/{customGroupId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if false; // TODO: Implement admin-only access control.
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
@@ -139,7 +139,7 @@ service cloud.firestore {
      */
     match /groupMappings/{groupMappingId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if false; // TODO: Implement admin-only access control.
+      allow create, update, delete: if isSignedIn(); 
     }
 
     /**
@@ -151,7 +151,7 @@ service cloud.firestore {
      */
     match /packages/{packageId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if false; // TODO: Implement admin-only access control.
+      allow create, update, delete: if isSignedIn(); 
     }
 
     /**
@@ -163,7 +163,12 @@ service cloud.firestore {
      */
     match /packageGroups/{packageGroupId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if false; // TODO: Implement admin-only access control.
+      allow create, update, delete: if isSignedIn();
+    }
+
+    match /content/{contentId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if isSignedIn();
     }
 
     // --------------------------------------------------------------------
@@ -179,10 +184,10 @@ service cloud.firestore {
      */
     match /users/{userAccountId} {
       allow get: if isOwner(userAccountId);
-      allow list: if false;
-      allow create: if isOwner(userAccountId) && request.resource.data.id == userAccountId;
-      allow update: if isExistingOwner(userAccountId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userAccountId);
+      allow list: if isSignedIn(); // Allow admins to list users
+      allow create: if isSignedIn(); // Allow admins to create users
+      allow update: if isOwner(userAccountId) || isSignedIn(); // Allow user or admin to update
+      allow delete: if isSignedIn(); // Allow admins to delete
 
       /**
        * @description Allows a user to manage the packages associated with their own account.

@@ -22,27 +22,38 @@ import {
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { RefreshCw, Loader2 } from 'lucide-react';
-
-import { playlists as initialPlaylists, initialContentByPlaylist, customGroups as initialCustomGroups, ageRatings } from '@/lib/data';
-import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
-import useLocalStorage from '@/hooks/use-local-storage';
 import { useToast } from '@/hooks/use-toast';
 import { importPlaylist } from '../playlists/actions';
 
 import { GroupedContentList } from './components/grouped-content-list';
+import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
+import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
 
 export default function ContentPage() {
-  const [playlists, setPlaylists] = useLocalStorage<PlaylistSource[]>('playlists', initialPlaylists);
-  const [content, setContent] = useLocalStorage<{ [key: string]: ContentItem[] }>('contentByPlaylist', initialContentByPlaylist);
-  const [customGroups, setCustomGroups] = useLocalStorage<CustomGroup[]>('customGroups', initialCustomGroups);
+  const { firestore } = useFirebase();
+  const { toast } = useToast();
+
+  // Fetching data from Firestore
+  const playlistsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'playlistSources') : null), [firestore]);
+  const { data: playlists, isLoading: isLoadingPlaylists } = useCollection<PlaylistSource>(playlistsQuery);
+
+  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
+  
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState('');
+  
+  const contentQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedPlaylistId) return null;
+    return query(collection(firestore, 'content'), where('playlistId', '==', selectedPlaylistId));
+  }, [firestore, selectedPlaylistId]);
+  const { data: content, isLoading: isLoadingContent } = useCollection<ContentItem>(contentQuery);
   
   const [rowSelection, setRowSelection] = useState({});
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
-  const { toast } = useToast();
   
   useEffect(() => {
-    if (playlists.length > 0) {
+    if (playlists && playlists.length > 0) {
       if (!selectedPlaylistId || !playlists.some(p => p.id === selectedPlaylistId)) {
         setSelectedPlaylistId(playlists[0].id);
         setRowSelection({});
@@ -62,92 +73,99 @@ export default function ContentPage() {
 
   const selectedContentIds = Object.keys(rowSelection).filter(key => rowSelection[key as keyof typeof rowSelection]);
   
-  const handleAssignToGroup = () => {
-    if (!selectedGroupId || selectedContentIds.length === 0) return;
+  const handleAssignToGroup = async () => {
+    if (!firestore || !selectedGroupId || selectedContentIds.length === 0) return;
     
-    const newContent = { ...content };
-    for (const playlistId in newContent) {
-      newContent[playlistId] = newContent[playlistId].map(item =>
-        selectedContentIds.includes(item.id)
-          ? { ...item, groupId: selectedGroupId }
-          : item
-      );
-    }
-    setContent(newContent);
+    const batch = writeBatch(firestore);
+    selectedContentIds.forEach(id => {
+        const docRef = doc(firestore, 'content', id);
+        batch.update(docRef, { groupId: selectedGroupId });
+    });
+    await batch.commit();
     
     setRowSelection({});
     setIsAssignDialogOpen(false);
     setSelectedGroupId(null);
   };
 
-  const handleCreateAndAssignGroup = () => {
-    if (!newGroupName) return;
+  const handleCreateAndAssignGroup = async () => {
+    if (!firestore || !newGroupName) return;
+
+    const newGroupId = `cg_${Date.now()}`;
     const newGroup: CustomGroup = {
-      id: `cg_${Date.now()}`,
+      id: newGroupId,
       name: newGroupName,
       ageRating: newGroupAgeRating,
       kind: newGroupKind,
       mappedOriginalGroupIds: [],
     };
-    setCustomGroups(prev => [...prev, newGroup]);
     
-    const newContent = { ...content };
-    for (const playlistId in newContent) {
-      newContent[playlistId] = newContent[playlistId].map(item =>
-        selectedContentIds.includes(item.id)
-          ? { ...item, groupId: newGroup.id }
-          : item
-      );
-    }
-    setContent(newContent);
+    addDocumentNonBlocking(collection(firestore, 'customGroups'), newGroup);
+    
+    const batch = writeBatch(firestore);
+    selectedContentIds.forEach(id => {
+        const docRef = doc(firestore, 'content', id);
+        batch.update(docRef, { groupId: newGroupId });
+    });
+    await batch.commit();
 
     setRowSelection({});
     setIsCreateGroupDialogOpen(false);
     setNewGroupName('');
   }
 
-  const getGroupedContentForPlaylist = useCallback((playlistId: string) => {
-    const playlistContent = content[playlistId] || [];
+  const groupedContent = useMemo(() => {
+    const playlistContent = content || [];
     return {
       tv: playlistContent.filter(c => c.type === 'tv'),
       movie: playlistContent.filter(c => c.type === 'movie'),
       show: playlistContent.filter(c => c.type === 'show'),
     };
   }, [content]);
-
-  const groupedContentByPlaylist = useMemo(() => {
-    const grouped: { [key: string]: { tv: ContentItem[], movie: ContentItem[], show: ContentItem[] } } = {};
-    for (const playlist of playlists) {
-        grouped[playlist.id] = getGroupedContentForPlaylist(playlist.id);
-    }
-    return grouped;
-  }, [playlists, getGroupedContentForPlaylist]);
   
-  const processImportResult = (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }) => {
+  const processImportResult = async (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }) => {
+    if (!firestore) return;
     if (result.success && result.content) {
         const importedContent = result.content;
         const channels = importedContent.filter(c => c.type === 'tv').length;
         const movies = importedContent.filter(c => c.type === 'movie').length;
         const shows = importedContent.filter(c => c.type === 'show').length;
 
-        setPlaylists(prev => prev.map(p => 
-            p.id === playlistId
-            ? { ...p, status: 'success', lastImported: new Date().toLocaleString(), channelCount: channels, movieCount: movies, showCount: shows } 
-            : p
-        ));
+        const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
+        setDocumentNonBlocking(playlistDocRef, {
+            status: 'success',
+            lastImported: new Date().toLocaleString(),
+            channelCount: channels,
+            movieCount: movies,
+            showCount: shows,
+        }, { merge: true });
         
-        setContent(prev => ({...prev, [playlistId]: importedContent}));
+        // Batch delete old content and add new content
+        try {
+          const batch = writeBatch(firestore);
+          const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
+          const oldContentSnapshot = await getDocs(oldContentQuery);
+          oldContentSnapshot.forEach(doc => batch.delete(doc.ref));
+
+          importedContent.forEach(item => {
+              const contentDocRef = doc(firestore, 'content', item.id);
+              batch.set(contentDocRef, item);
+          });
+          await batch.commit();
+        } catch (e) {
+          console.error("Error batch writing content: ", e);
+        }
 
         toast({
             title: "Sync Successful",
             description: `Imported ${channels} channels, ${movies} movies, and ${shows} shows.`,
         });
     } else {
-        setPlaylists(prev => prev.map(p => 
-            p.id === playlistId
-            ? { ...p, status: 'failed', lastImported: new Date().toLocaleString() } 
-            : p
-        ));
+        const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
+        setDocumentNonBlocking(playlistDocRef, {
+            status: 'failed',
+            lastImported: new Date().toLocaleString(),
+        }, { merge: true });
         
         toast({
             variant: "destructive",
@@ -159,31 +177,30 @@ export default function ContentPage() {
   }
 
   const handleSync = async () => {
-    if (!selectedPlaylistId) return;
+    if (!selectedPlaylistId || !playlists || !firestore) return;
 
     const playlistToSync = playlists.find(p => p.id === selectedPlaylistId);
     if (!playlistToSync) return;
 
     setIsSyncing(true);
-    setPlaylists(prev => prev.map(p => p.id === selectedPlaylistId ? { ...p, status: 'pending' } : p));
+    const playlistDocRef = doc(firestore, 'playlistSources', selectedPlaylistId);
+    setDocumentNonBlocking(playlistDocRef, { status: 'pending' }, { merge: true });
     
     const result = await importPlaylist(playlistToSync);
-    processImportResult(selectedPlaylistId, result);
+    await processImportResult(selectedPlaylistId, result);
   };
 
-  if (playlists.length === 0) {
+  if (!playlists || playlists.length === 0) {
     return (
         <div className="space-y-8">
             <PageHeader title="Content Management" description="Organize and assign content from your playlists to custom groups." />
             <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
-                <p className="text-muted-foreground">No playlists found. Please import a playlist first.</p>
+                {isLoadingPlaylists ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-muted-foreground">No playlists found. Please import a playlist first.</p>}
             </div>
         </div>
     )
   }
   
-  const contentForPlaylist = groupedContentByPlaylist[selectedPlaylistId] || { tv: [], movie: [], show: [] };
-
   return (
     <div className="space-y-8">
       <PageHeader title="Content Management" description="Organize and assign content from your playlists to custom groups.">
@@ -213,21 +230,25 @@ export default function ContentPage() {
       </div>
 
       {selectedPlaylistId && (
-        (contentForPlaylist.tv.length > 0 || contentForPlaylist.movie.length > 0 || contentForPlaylist.show.length > 0) ? (
+        (isLoadingContent) ? (
+            <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        ) : (content && (content.length > 0)) ? (
             <Tabs defaultValue="tv" className="w-full" onValueChange={() => setRowSelection({})}>
                 <TabsList>
-                    <TabsTrigger value="tv">TV ({contentForPlaylist.tv.length})</TabsTrigger>
-                    <TabsTrigger value="movie">Movies ({contentForPlaylist.movie.length})</TabsTrigger>
-                    <TabsTrigger value="show">Shows ({contentForPlaylist.show.length})</TabsTrigger>
+                    <TabsTrigger value="tv">TV ({groupedContent.tv.length})</TabsTrigger>
+                    <TabsTrigger value="movie">Movies ({groupedContent.movie.length})</TabsTrigger>
+                    <TabsTrigger value="show">Shows ({groupedContent.show.length})</TabsTrigger>
                 </TabsList>
                 <TabsContent value="tv">
-                  <GroupedContentList content={contentForPlaylist.tv} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
+                  <GroupedContentList content={groupedContent.tv} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
                 </TabsContent>
                 <TabsContent value="movie">
-                  <GroupedContentList content={contentForPlaylist.movie} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
+                  <GroupedContentList content={groupedContent.movie} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
                 </TabsContent>
                 <TabsContent value="show">
-                  <GroupedContentList content={contentForPlaylist.show} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
+                  <GroupedContentList content={groupedContent.show} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />
                 </TabsContent>
             </Tabs>
         ) : (
@@ -251,7 +272,7 @@ export default function ContentPage() {
                     <SelectValue placeholder="Select a group..." />
                 </SelectTrigger>
                 <SelectContent>
-                    {customGroups.map(group => (
+                    {customGroups?.map(group => (
                         <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>
                     ))}
                 </SelectContent>
@@ -298,7 +319,7 @@ export default function ContentPage() {
                 <Select value={newGroupAgeRating} onValueChange={(v) => setNewGroupAgeRating(v as CustomGroup['ageRating'])}>
                     <SelectTrigger><SelectValue/></SelectTrigger>
                     <SelectContent>
-                        {ageRatings.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                        {['JUNIOR', 'TODDLER', 'KIDS', 'TEEN', 'ADULT'].map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                     </SelectContent>
                 </Select>
              </div>

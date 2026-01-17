@@ -1,3 +1,5 @@
+'use client';
+import { useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -21,11 +23,39 @@ import {
   Clapperboard,
   Tv,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
-
-import { recentActivities, stats } from '@/lib/data';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { UserAccount, Package as PackageType, PlaylistSource, AdminActivity } from '@/lib/types';
+import { recentActivities } from '@/lib/data'; // Keep using mock data for now
 
 export default function DashboardPage() {
+  const { firestore } = useFirebase();
+
+  const usersQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: users, isLoading: isLoadingUsers } = useCollection<UserAccount>(usersQuery);
+
+  const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'packages') : null), [firestore]);
+  const { data: packages, isLoading: isLoadingPackages } = useCollection<PackageType>(packagesQuery);
+  
+  const playlistsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'playlistSources') : null), [firestore]);
+  const { data: playlists, isLoading: isLoadingPlaylists } = useCollection<PlaylistSource>(playlistsQuery);
+
+  const stats = useMemo(() => {
+    return {
+      totalUsers: users?.length ?? 0,
+      newUsersThisMonth: users?.length ?? 0, // Placeholder
+      activeStreams: 0, // Placeholder
+      totalPackages: packages?.length ?? 0,
+      tvPackages: packages?.filter(p => p.kind === 'tv' || p.kind === 'mixed').length ?? 0,
+      moviePackages: packages?.filter(p => p.kind === 'movie' || p.kind === 'mixed').length ?? 0,
+      importIssues: playlists?.filter(p => p.status === 'failed').length ?? 0,
+    }
+  }, [users, packages, playlists]);
+
+  const isLoading = isLoadingUsers || isLoadingPackages || isLoadingPlaylists;
+
   return (
     <div className="space-y-8">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -35,7 +65,7 @@ export default function DashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.totalUsers}</div>
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{stats.totalUsers}</div>}
             <p className="text-xs text-muted-foreground">
               +{stats.newUsersThisMonth} this month
             </p>
@@ -49,7 +79,7 @@ export default function DashboardPage() {
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.activeStreams}</div>
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{stats.activeStreams}</div>}
             <p className="text-xs text-muted-foreground">
               Across all users
             </p>
@@ -61,7 +91,7 @@ export default function DashboardPage() {
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.totalPackages}</div>
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold">{stats.totalPackages}</div>}
             <div className="flex space-x-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-1">
                 <Tv className="h-3 w-3" />
@@ -82,7 +112,7 @@ export default function DashboardPage() {
             <AlertCircle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive">{stats.importIssues}</div>
+            {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="text-2xl font-bold text-destructive">{stats.importIssues}</div>}
             <p className="text-xs text-muted-foreground">
               In last 24 hours
             </p>

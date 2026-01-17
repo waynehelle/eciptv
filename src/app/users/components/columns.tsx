@@ -1,13 +1,14 @@
 'use client';
 
 import type { ColumnDef } from '@tanstack/react-table';
-import type { UserAccount } from '@/lib/types';
+import type { UserAccount, Package as PackageType } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { UserActions } from './user-actions';
-import { packages } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { CircleUser } from 'lucide-react';
+import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+
 
 export const columns: ColumnDef<UserAccount>[] = [
   {
@@ -65,11 +66,15 @@ export const columns: ColumnDef<UserAccount>[] = [
     accessorKey: 'assignedPackageIds',
     header: 'Packages',
     cell: ({ row }) => {
+      const { firestore } = useFirebase();
+      const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'packages') : null), [firestore]);
+      const { data: packages } = useCollection<PackageType>(packagesQuery);
+      
       const packageIds = row.getValue('assignedPackageIds') as string[];
-      const userPackages = packages.filter(p => packageIds.includes(p.id));
+      const userPackages = packages?.filter(p => packageIds.includes(p.id));
       return (
         <div className="flex flex-wrap gap-1">
-          {userPackages.map(p => <Badge key={p.id} variant="outline">{p.name}</Badge>)}
+          {userPackages?.map(p => <Badge key={p.id} variant="outline">{p.name}</Badge>)}
         </div>
       )
     },

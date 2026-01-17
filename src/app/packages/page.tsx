@@ -1,12 +1,51 @@
+'use client';
+import { useEffect, useState, useMemo } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
-import { customGroups, packages } from '@/lib/data';
-import { Clapperboard, MoreVertical, Package, Plus, Tv } from 'lucide-react';
+import { customGroups as initialCustomGroups, packages as initialPackages } from '@/lib/data';
+import { Clapperboard, MoreVertical, Package, Plus, Tv, Loader2 } from 'lucide-react';
+import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
+import type { Package as PackageType, CustomGroup } from '@/lib/types';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 
 export default function PackagesPage() {
+  const { firestore } = useFirebase();
+
+  const packagesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'packages') : null), [firestore]);
+  const { data: packages, isLoading: isLoadingPackages } = useCollection<PackageType>(packagesQuery);
+  
+  const customGroupsQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'customGroups') : null), [firestore]);
+  const { data: customGroups, isLoading: isLoadingCustomGroups } = useCollection<CustomGroup>(customGroupsQuery);
+  
+  useEffect(() => {
+    // Seed initial data
+    if (firestore && !isLoadingPackages && packages?.length === 0) {
+      const batch = writeBatch(firestore);
+      initialPackages.forEach(p => {
+        const docRef = doc(firestore, 'packages', p.id);
+        batch.set(docRef, p);
+      });
+      batch.commit();
+    }
+    if (firestore && !isLoadingCustomGroups && customGroups?.length === 0) {
+        const batch = writeBatch(firestore);
+        initialCustomGroups.forEach(cg => {
+            const docRef = doc(firestore, 'customGroups', cg.id);
+            batch.set(docRef, cg);
+        });
+        batch.commit();
+    }
+  }, [firestore, packages, customGroups, isLoadingPackages, isLoadingCustomGroups]);
+
+  const handleStatusChange = (pkg: PackageType, newStatus: boolean) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, 'packages', pkg.id);
+    setDocumentNonBlocking(docRef, { status: newStatus ? 'enabled' : 'disabled' }, { merge: true });
+  }
+
   return (
     <div className="space-y-8">
       <PageHeader title="Packages" description="Create and manage content packages for your users.">
@@ -17,7 +56,9 @@ export default function PackagesPage() {
       </PageHeader>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {packages.map((pkg) => (
+        {(isLoadingPackages || isLoadingCustomGroups) && Array.from({ length: 3 }).map((_, i) => <Card key={i}><CardHeader><CardTitle>Loading...</CardTitle></CardHeader><CardContent><Loader2 className="h-8 w-8 animate-spin" /></CardContent></Card>)}
+
+        {packages?.map((pkg) => (
           <Card key={pkg.id}>
             <CardHeader>
                 <div className="flex items-start justify-between">
@@ -42,7 +83,7 @@ export default function PackagesPage() {
                 <p className="text-sm text-muted-foreground mb-2">Included Groups:</p>
                 <div className="flex flex-wrap gap-2">
                     {pkg.customGroupIds.map((id) => {
-                        const group = customGroups.find(g => g.id === id);
+                        const group = customGroups?.find(g => g.id === id);
                         return group ? <Badge key={id} variant="secondary">{group.name}</Badge> : null;
                     })}
                 </div>
@@ -52,7 +93,7 @@ export default function PackagesPage() {
                     {pkg.customGroupIds.length} groups
                  </div>
                  <div className="flex items-center gap-2">
-                    <Switch id={`status-${pkg.id}`} defaultChecked={pkg.status === 'enabled'}/>
+                    <Switch id={`status-${pkg.id}`} checked={pkg.status === 'enabled'} onCheckedChange={(checked) => handleStatusChange(pkg, checked)} />
                     <label htmlFor={`status-${pkg.id}`} className="text-sm font-medium">
                         {pkg.status === 'enabled' ? 'Enabled' : 'Disabled'}
                     </label>

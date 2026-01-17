@@ -5,6 +5,7 @@ import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
 import { Auth, User, onAuthStateChanged } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
+import { initiateAnonymousSignIn } from './non-blocking-login';
 
 interface FirebaseProviderProps {
   children: ReactNode;
@@ -74,8 +75,6 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       return;
     }
 
-    setUserAuthState({ user: null, isUserLoading: true, userError: null }); // Reset on auth instance change
-
     const unsubscribe = onAuthStateChanged(
       auth,
       (firebaseUser) => { // Auth state determined
@@ -88,6 +87,15 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     );
     return () => unsubscribe(); // Cleanup
   }, [auth]); // Depends on the auth instance
+
+  // Effect to handle automatic anonymous sign-in
+  useEffect(() => {
+    // When auth is initialized, not loading, and there's no user, sign in anonymously.
+    if (auth && !userAuthState.isUserLoading && !userAuthState.user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [auth, userAuthState.isUserLoading, userAuthState.user]);
+
 
   // Memoize the context value
   const contextValue = useMemo((): FirebaseContextState => {

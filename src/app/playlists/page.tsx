@@ -269,7 +269,7 @@ export default function PlaylistsPage() {
             </CardFooter>
           </Card>
         ))}
-         {!isLoading && playlists?.length === 0 && (
+         {!isLoading && (!playlists || playlists.length === 0) && (
             <Card className="flex items-center justify-center border-2 border-dashed">
                 <Button variant="ghost" className="h-full w-full" onClick={() => handleOpenDialog()}>
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">

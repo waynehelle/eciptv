@@ -28,7 +28,7 @@ import { runContentSync } from '@/lib/sync-process';
 
 import { GroupedContentList } from './components/grouped-content-list';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';
-import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
+import { useFirebase, useCollection, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, query, where, writeBatch } from 'firebase/firestore';
 import { Progress } from '@/components/ui/progress';
 
@@ -85,22 +85,21 @@ export default function ContentPage() {
 
   const selectedContentIds = Object.keys(rowSelection).filter(key => rowSelection[key as keyof typeof rowSelection]);
   
-  const handleAssignToGroup = async () => {
+  const handleAssignToGroup = () => {
     if (!firestore || !selectedGroupId || selectedContentIds.length === 0) return;
     
-    const batch = writeBatch(firestore);
     selectedContentIds.forEach(id => {
         const docRef = doc(firestore, 'content', id);
-        batch.update(docRef, { groupId: selectedGroupId });
+        updateDocumentNonBlocking(docRef, { groupId: selectedGroupId });
     });
-    await batch.commit();
     
+    toast({ title: `Assigning ${selectedContentIds.length} items to group...` });
     setRowSelection({});
     setIsAssignDialogOpen(false);
     setSelectedGroupId(null);
   };
 
-  const handleCreateAndAssignGroup = async () => {
+  const handleCreateAndAssignGroup = () => {
     if (!firestore || !newGroupName) return;
 
     const newGroupId = `cg_${Date.now()}`;
@@ -115,21 +114,15 @@ export default function ContentPage() {
     const groupDocRef = doc(firestore, 'customGroups', newGroupId);
     setDocumentNonBlocking(groupDocRef, newGroup, {});
     
-    const batch = writeBatch(firestore);
     selectedContentIds.forEach(id => {
         const docRef = doc(firestore, 'content', id);
-        batch.update(docRef, { groupId: newGroupId });
+        updateDocumentNonBlocking(docRef, { groupId: newGroupId });
     });
-    await batch.commit();
 
+    toast({ title: `Created group '${newGroupName}' and assigning ${selectedContentIds.length} items.` });
     setRowSelection({});
     setIsCreateGroupDialogOpen(false);
     setNewGroupName('');
-    // After creating, set it as selected in the assign dialog
-    setTimeout(() => {
-        setIsAssignDialogOpen(true);
-        setSelectedGroupId(newGroupId);
-    }, 100)
   }
 
   const groupedContent = useMemo(() => {

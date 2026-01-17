@@ -3,9 +3,8 @@
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
-import { Auth, User, onAuthStateChanged } from 'firebase/auth';
+import { Auth, User, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
-import { initiateAnonymousSignIn } from './non-blocking-login';
 
 interface FirebaseProviderProps {
   children: ReactNode;
@@ -70,31 +69,42 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
 
   // Effect to subscribe to Firebase auth state changes and handle anonymous sign-in
   useEffect(() => {
-    if (!auth) { // If no Auth service instance, cannot determine user state
+    if (!auth) {
       setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
       return;
     }
 
+    // Subscribe to auth state changes to keep the user object up-to-date.
     const unsubscribe = onAuthStateChanged(
       auth,
-      (firebaseUser) => { // Auth state determined
-        if (firebaseUser) {
-          // If we have a user (either from a previous session or anonymous sign-in), we are done loading.
-          setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
-        } else {
-          // If there is no user, initiate anonymous sign-in.
-          // isUserLoading remains true. onAuthStateChanged will be called again
-          // by the auth service once the anonymous sign-in completes.
-          initiateAnonymousSignIn(auth);
-        }
+      (user) => {
+        // This listener is called with the user object on sign-in/sign-out,
+        // or null if not signed in. We update the state and mark loading as false.
+        setUserAuthState({ user, isUserLoading: false, userError: null });
       },
-      (error) => { // Auth listener error
-        console.error("FirebaseProvider: onAuthStateChanged error:", error);
+      (error) => {
+        // This handles errors with the listener itself.
+        console.error("FirebaseProvider: onAuthStateChanged listener error:", error);
         setUserAuthState({ user: null, isUserLoading: false, userError: error });
       }
     );
-    return () => unsubscribe(); // Cleanup
-  }, [auth]); // Depends on the auth instance
+
+    // If there's no cached user on initial load, attempt to sign in anonymously.
+    // This ensures the app always has an authenticated session.
+    if (!auth.currentUser) {
+      signInAnonymously(auth).catch((error) => {
+        // If the initial anonymous sign-in fails, it's a critical error.
+        // We stop the loading state and set the error to be displayed.
+        console.error("FirebaseProvider: Critical - Anonymous sign-in failed on startup:", error);
+        setUserAuthState({ user: null, isUserLoading: false, userError: error });
+      });
+    } else {
+        // If there is already a user from a previous session, we can consider auth loaded.
+        setUserAuthState({ user: auth.currentUser, isUserLoading: false, userError: null });
+    }
+
+    return () => unsubscribe(); // Cleanup subscription on unmount
+  }, [auth]);
 
 
   // Memoize the context value

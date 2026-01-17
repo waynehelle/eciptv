@@ -38,17 +38,19 @@ const getPlaceholder = (type: 'tv' | 'movie' | 'show', seed: string): string => 
 
 
 async function fetchData(url: string, options: RequestInit = {}): Promise<string> {
-  const response = await fetch(url, { cache: 'no-store', ...options });
+  const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
+  const response = await fetch(proxyUrl, { cache: 'no-store', ...options });
   if (!response.ok) {
-    throw new Error(`Failed to fetch data from ${url}. Status: ${response.status}`);
+    throw new Error(`Failed to fetch data from ${url} via proxy. Status: ${response.status}`);
   }
   return response.text();
 }
 
 async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-    const response = await fetch(url, { cache: 'no-store', ...options });
+    const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
+    const response = await fetch(proxyUrl, { cache: 'no-store', ...options });
     if (!response.ok) {
-      throw new Error(`Failed to fetch JSON from ${url}. Status: ${response.status}`);
+      throw new Error(`Failed to fetch JSON from ${url} via proxy. Status: ${response.status}`);
     }
     // Some Xtream APIs return non-json for errors, so we check content-type
     const contentType = response.headers.get("content-type");
@@ -56,7 +58,7 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
         return response.json();
     } else {
         const text = await response.text();
-        throw new Error(`Received non-JSON response from ${url}: ${text}`);
+        throw new Error(`Received non-JSON response from upstream server ${url}: ${text}`);
     }
 }
 
@@ -94,8 +96,15 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
     }
 
     const rawId = item.tvg?.id || item.url || index;
-    // Firestore document IDs must not contain forward slashes.
-    const safeId = String(rawId).replace(/\//g, '_');
+    // Firestore document IDs must not contain forward slashes and should not be overly long.
+    let safeId = String(rawId).replace(/\//g, '_');
+    if (safeId.length > 500) {
+        // If the ID is excessively long (e.g., a long URL), truncate it and add a hash of the full ID
+        // to reduce collision probability while keeping it manageable.
+        const hash = (s: string) => s.split('').reduce((a,b) => (((a << 5) - a) + b.charCodeAt(0))|0, 0);
+        safeId = `${safeId.substring(0, 480)}_${hash(safeId)}`;
+    }
+
     const finalId = `${playlistId}_${safeId}`;
     const poster = item.tvg?.logo;
     

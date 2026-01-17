@@ -3,18 +3,20 @@
 import { useState, useEffect } from 'react';
 
 function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val: T) => T)) => void] {
-  const [storedValue, setStoredValue] = useState<T>(() => {
-    if (typeof window === 'undefined') {
-      return initialValue;
-    }
+  const [storedValue, setStoredValue] = useState<T>(initialValue);
+
+  useEffect(() => {
+    // This effect ensures we only read from localStorage on the client, after the initial server render.
+    // This avoids hydration mismatches.
     try {
       const item = window.localStorage.getItem(key);
-      return item ? JSON.parse(item) : initialValue;
+      if (item) {
+        setStoredValue(JSON.parse(item));
+      }
     } catch (error) {
       console.log(error);
-      return initialValue;
     }
-  });
+  }, [key]);
 
   const setValue = (value: T | ((val: T) => T)) => {
     try {
@@ -28,19 +30,6 @@ function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T | ((val
       console.log(error);
     }
   };
-  
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-        const item = window.localStorage.getItem(key);
-        if (item) {
-            try {
-                setStoredValue(JSON.parse(item));
-            } catch (error) {
-                console.log(error);
-            }
-        }
-    }
-  }, [key]);
 
   return [storedValue, setValue];
 }

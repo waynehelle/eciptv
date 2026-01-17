@@ -6,12 +6,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { CheckCircle, MoreVertical, Plus, RefreshCw, Trash2, XCircle, Pencil, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { playlists as initialPlaylists } from '@/lib/data';
-import type { PlaylistSource, ContentItem } from '@/lib/types';
+import type { PlaylistSource } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { PlaylistDialog } from './components/playlist-dialog';
 import { importPlaylist } from '@/lib/importer';
+import { runContentSync } from '@/lib/sync-process';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -54,106 +55,15 @@ export default function PlaylistsPage() {
     setIsDialogOpen(false);
   };
 
-  const processImportResult = async (playlistId: string, result: { success: boolean; error?: string; content?: ContentItem[] }, signal: AbortSignal) => {
-    if (!firestore) return;
-    
-    const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
-
-    if (signal.aborted) throw new Error('Cancelled');
-
-    if (!result.success || !result.content) {
-        throw new Error(result.error || "An unknown error occurred during import.");
-    }
-
-    const importedContent = result.content;
-    const channels = importedContent.filter(c => c.type === 'tv').length;
-    const movies = importedContent.filter(c => c.type === 'movie').length;
-    const shows = importedContent.filter(c => c.type === 'show').length;
-
-    toast({
-        title: "Import Successful",
-        description: `Found ${channels} channels, ${movies} movies, and ${shows} shows. Content sync has started.`,
-    });
-    
-    if (signal.aborted) throw new Error('Cancelled');
-    const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
-    const oldContentSnapshot = await getDocs(oldContentQuery);
-    if (signal.aborted) throw new Error('Cancelled');
-    const oldDocs = oldContentSnapshot.docs;
-
-    const totalSteps = oldDocs.length + importedContent.length;
-    
-    const updateProgress = (currentSteps: number) => {
-      if (signal.aborted) throw new Error('Cancelled');
-      const progress = totalSteps > 0 ? (currentSteps / totalSteps) * 100 : 100;
-      setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
-    };
-    
-    updateProgress(0);
-
-    const batchSize = 499;
-
-    const commitInParallelChunks = async (createBatchPromises: (() => Promise<void>)[], onProgress: (completedCount: number) => void) => {
-        const promiseChunks: (() => Promise<void>)[][] = [];
-        for (let i = 0; i < createBatchPromises.length; i += 5) {
-            promiseChunks.push(createBatchPromises.slice(i, i + 5));
-        }
-        
-        let completedOperations = 0;
-        for (const chunk of promiseChunks) {
-            if (signal.aborted) throw new Error('Cancelled');
-            await Promise.all(chunk.map(p => p()));
-            completedOperations += chunk.length * batchSize;
-            onProgress(completedOperations);
-        }
-    };
-
-    const deleteBatchPromises: (() => Promise<void>)[] = [];
-    if (oldDocs.length > 0) {
-      for (let i = 0; i < oldDocs.length; i += batchSize) {
-        const batch = writeBatch(firestore);
-        const chunk = oldDocs.slice(i, i + batchSize);
-        chunk.forEach(d => batch.delete(d.ref));
-        deleteBatchPromises.push(() => batch.commit());
-      }
-    }
-    await commitInParallelChunks(deleteBatchPromises, (completed) => updateProgress(Math.min(completed, oldDocs.length)));
-
-    if (signal.aborted) throw new Error('Cancelled');
-    updateProgress(oldDocs.length);
-
-    const createBatchPromises: (() => Promise<void>)[] = [];
-    if (importedContent.length > 0) {
-      for (let i = 0; i < importedContent.length; i += batchSize) {
-          const batch = writeBatch(firestore);
-          const chunk = importedContent.slice(i, i + batchSize);
-          chunk.forEach(item => {
-              const contentDocRef = doc(firestore, 'content', item.id);
-              batch.set(contentDocRef, item);
-          });
-          createBatchPromises.push(() => batch.commit());
-      }
-    }
-    await commitInParallelChunks(createBatchPromises, (completed) => updateProgress(oldDocs.length + Math.min(completed, importedContent.length)));
-    
-    if (signal.aborted) throw new Error('Cancelled');
-    updateProgress(totalSteps);
-
-    setDocumentNonBlocking(playlistDocRef, {
-        status: 'success',
-        lastImported: new Date().toLocaleString(),
-        channelCount: channels,
-        movieCount: movies,
-        showCount: shows,
-        progress: null,
-    }, { merge: true });
-  }
-
-  const runSyncProcess = async (playlist: PlaylistSource, controller: AbortController, previousStatus: PlaylistSource['status']) => {
+  const runSync = async (playlist: PlaylistSource, controller: AbortController, previousStatus: PlaylistSource['status']) => {
     const playlistDocRef = doc(firestore!, 'playlistSources', playlist.id);
      try {
       const result = await importPlaylist(playlist, controller.signal);
-      await processImportResult(playlist.id, result, controller.signal);
+      const stats = await runContentSync(firestore!, playlist.id, result, controller.signal);
+      toast({
+        title: `Sync for ${playlist.name} complete!`,
+        description: `Found ${stats.channels} channels, ${stats.movies} movies, and ${stats.shows} shows.`,
+      });
     } catch (e: any) {
       if (e.name === 'AbortError' || e.message === 'Cancelled') {
         setDocumentNonBlocking(playlistDocRef, { status: previousStatus, progress: null }, { merge: true });
@@ -181,7 +91,7 @@ export default function PlaylistsPage() {
   }
 
   const handleSavePlaylist = async (
-    playlistData: Omit<PlaylistSource, 'id' | 'lastImported' | 'status' | 'channelCount' | 'movieCount' | 'showCount'>,
+    playlistData: Omit<PlaylistSource, 'id' | 'lastImported' | 'status' | 'channelCount' | 'movieCount' | 'showCount' | 'progress'>,
     id?: string
   ) => {
     if (!firestore) return;
@@ -195,15 +105,15 @@ export default function PlaylistsPage() {
       const existingPlaylist = playlists?.find(p => p.id === id);
       if (!existingPlaylist) return;
       previousStatus = existingPlaylist.status;
-      playlistToProcess = { ...existingPlaylist, ...playlistData, status: 'pending' };
+      playlistToProcess = { ...existingPlaylist, ...playlistData, status: 'pending', progress: 0 };
       const playlistDocRef = doc(firestore, 'playlistSources', id);
-      setDocumentNonBlocking(playlistDocRef, { ...playlistData, status: 'pending' }, { merge: true });
+      setDocumentNonBlocking(playlistDocRef, { ...playlistData, status: 'pending', progress: 0 }, { merge: true });
     } else {
       const newId = `pl_${Date.now()}`;
       playlistToProcess = {
         ...playlistData,
         id: newId,
-        lastImported: 'N/A', status: 'pending', channelCount: 0, movieCount: 0, showCount: 0,
+        lastImported: 'N/A', status: 'pending', channelCount: 0, movieCount: 0, showCount: 0, progress: 0
       };
       const playlistDocRef = doc(firestore, 'playlistSources', newId);
       setDocumentNonBlocking(playlistDocRef, playlistToProcess, { merge: false });
@@ -212,7 +122,7 @@ export default function PlaylistsPage() {
     const controller = new AbortController();
     setSyncControllers(prev => ({ ...prev, [playlistToProcess.id]: controller }));
     
-    runSyncProcess(playlistToProcess, controller, previousStatus);
+    runSync(playlistToProcess, controller, previousStatus);
   };
   
   const handleDeletePlaylist = async (id: string) => {
@@ -252,9 +162,9 @@ export default function PlaylistsPage() {
 
     const playlistDocRef = doc(firestore, 'playlistSources', id);
     const previousStatus = playlistToReimport.status;
-    setDocumentNonBlocking(playlistDocRef, { status: 'pending' }, { merge: true });
+    setDocumentNonBlocking(playlistDocRef, { status: 'pending', progress: 0 }, { merge: true });
     
-    runSyncProcess(playlistToReimport, controller, previousStatus);
+    runSync(playlistToReimport, controller, previousStatus);
   }
 
   const handleStopSync = (id: string) => {

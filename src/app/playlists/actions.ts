@@ -27,13 +27,31 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
 
 function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
   const result = parse(playlistContent);
+  const videoExtensions = ['.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm'];
+
   return result.items.map((item, index) => {
     let type: 'tv' | 'movie' | 'show' = 'tv';
     const groupTitle = item.group.title?.toLowerCase() || '';
-    if (groupTitle.includes('movie')) {
+    const url = item.url.toLowerCase();
+    const name = item.name || '';
+
+    // 1. Check group title first, as it's often the most reliable indicator.
+    if (groupTitle.includes('movie') || groupTitle.includes('vod')) {
         type = 'movie';
     } else if (groupTitle.includes('series') || groupTitle.includes('show')) {
         type = 'show';
+    } else {
+        // 2. If group title is not decisive, check for video file extensions in the URL.
+        const hasVideoExtension = videoExtensions.some(ext => url.endsWith(ext));
+        if (hasVideoExtension) {
+            // Check for season/episode patterns (e.g., S01E01, 1x01) to identify shows.
+            if (/[Ss]\d{1,2}[Ee]\d{1,2}|\d{1,2}[xX]\d{1,2}/.test(name)) {
+                type = 'show';
+            } else {
+                type = 'movie'; // Assume movie if it has a video extension but no show pattern.
+            }
+        }
+        // 3. If no extension, it's most likely a live TV stream, so we stick with the 'tv' default.
     }
     
     return {

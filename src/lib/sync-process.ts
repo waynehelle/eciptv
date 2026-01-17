@@ -7,6 +7,7 @@ import {
   query,
   where,
   writeBatch,
+  setDoc,
   type Firestore,
 } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -61,17 +62,21 @@ export async function runContentSync(
     let completedSteps = 0;
     let lastReportedProgress = -1;
 
-    const updateProgress = (force = false) => {
+    const updateProgress = async (force = false) => {
       if (signal.aborted) throw new Error('Cancelled');
       const progress = totalSteps > 0 ? Math.min(Math.round((completedSteps / totalSteps) * 100), 100) : 100;
       
       if (force || progress >= lastReportedProgress + 5) {
-        setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
+        try {
+            await setDoc(playlistDocRef, { progress }, { merge: true });
+        } catch (e) {
+            console.warn("Could not update progress", e);
+        }
         lastReportedProgress = progress;
       }
     };
     
-    updateProgress(true);
+    await updateProgress(true);
 
     const batchSize = 499;
 
@@ -92,7 +97,7 @@ export async function runContentSync(
             
             await batch.commit();
             completedSteps += chunk.length;
-            updateProgress();
+            await updateProgress();
         }
     };
 
@@ -109,7 +114,7 @@ export async function runContentSync(
     
     if (signal.aborted) throw new Error('Cancelled');
 
-    setDocumentNonBlocking(playlistDocRef, {
+    await setDoc(playlistDocRef, {
         status: 'success',
         lastImported: new Date().toLocaleString(),
         channelCount: channels,
@@ -119,6 +124,7 @@ export async function runContentSync(
     }, { merge: true });
 
     setTimeout(() => {
+        // This final update can be non-blocking as it's just for cleanup
         setDocumentNonBlocking(playlistDocRef, { progress: null }, { merge: true });
     }, 2000);
 

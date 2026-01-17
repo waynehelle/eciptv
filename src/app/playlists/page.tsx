@@ -92,7 +92,7 @@ export default function PlaylistsPage() {
     if (id) {
       const existingPlaylist = playlists?.find(p => p.id === id);
       if (!existingPlaylist) return;
-      previousStatus = existingPlaylist.status;
+      previousStatus = existingPlaylist.status === 'pending' ? 'failed' : existingPlaylist.status;
       playlistToProcess = { ...existingPlaylist, ...playlistData, status: 'pending', progress: 0 };
       const playlistDocRef = doc(firestore, 'playlistSources', id);
       setDocumentNonBlocking(playlistDocRef, { ...playlistData, status: 'pending', progress: 0 }, { merge: true });
@@ -145,11 +145,19 @@ export default function PlaylistsPage() {
     const playlistToReimport = playlists.find(p => p.id === id);
     if (!playlistToReimport) return;
 
+    if (syncControllers[id]) {
+      toast({
+        title: 'Sync Already in Progress',
+        description: 'Please stop the current sync before starting a new one.',
+      });
+      return;
+    }
+
     const controller = new AbortController();
     setSyncControllers(prev => ({ ...prev, [id]: controller }));
 
     const playlistDocRef = doc(firestore, 'playlistSources', id);
-    const previousStatus = playlistToReimport.status;
+    const previousStatus = playlistToReimport.status === 'pending' ? 'failed' : playlistToReimport.status;
     setDocumentNonBlocking(playlistDocRef, { status: 'pending', progress: 0 }, { merge: true });
     
     runSync(playlistToReimport, controller, previousStatus);
@@ -160,6 +168,16 @@ export default function PlaylistsPage() {
     if (controller) {
       controller.abort();
       toast({ title: 'Cancelling sync...' });
+    } else if (firestore) {
+      // If there's no controller, it implies the sync process is not active in this session (e.g., after a page refresh).
+      // We'll force-reset the status to allow the user to proceed.
+      const playlistDocRef = doc(firestore, 'playlistSources', id);
+      setDocumentNonBlocking(playlistDocRef, { status: 'failed', progress: null }, { merge: true });
+      toast({
+        variant: 'destructive',
+        title: 'Sync Force Stopped',
+        description: 'The sync was stuck and has been marked as failed. You can now re-import.',
+      });
     }
   };
 

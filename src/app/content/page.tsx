@@ -145,13 +145,23 @@ export default function ContentPage() {
     if (!selectedPlaylistId || !playlists || !firestore) return;
 
     const playlistToSync = playlists.find(p => p.id === selectedPlaylistId);
-    if (!playlistToSync || isSyncing) return;
+    if (!playlistToSync) return;
+    
+    if (isSyncing && !syncController) {
+        toast({
+            title: "Sync is stuck",
+            description: "Click 'Stop Sync' to reset the status and try again.",
+            variant: "destructive"
+        })
+        return;
+    }
+    if (isSyncing) return;
 
     const controller = new AbortController();
     setSyncController(controller);
 
     const playlistDocRef = doc(firestore, 'playlistSources', selectedPlaylistId);
-    const previousStatus = playlistToSync.status;
+    const previousStatus = playlistToSync.status === 'pending' ? 'failed' : playlistToSync.status;
     setDocumentNonBlocking(playlistDocRef, { status: 'pending', progress: 0 }, { merge: true });
     
     try {
@@ -187,6 +197,15 @@ export default function ContentPage() {
     if (syncController) {
       syncController.abort();
       toast({ title: "Stopping sync..." });
+    } else if (firestore && selectedPlaylistId) {
+      // Handle stuck sync after page refresh
+      const playlistDocRef = doc(firestore, 'playlistSources', selectedPlaylistId);
+      setDocumentNonBlocking(playlistDocRef, { status: 'failed', progress: null }, { merge: true });
+      toast({
+        variant: 'destructive',
+        title: 'Sync Force Stopped',
+        description: 'The sync was stuck and has been marked as failed. You can now sync again.',
+      });
     }
   };
   

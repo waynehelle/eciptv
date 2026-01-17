@@ -10,7 +10,7 @@ export async function GET(request: Request) {
 
   try {
     const res = await fetch(targetUrl, {
-        headers: { 'User-Agent': 'ECIPTV-Proxy/1.0' },
+        headers: { 'User-Agent': 'VLC/3.0.0' },
         cache: 'no-store'
     });
 

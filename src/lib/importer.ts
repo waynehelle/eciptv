@@ -70,7 +70,7 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
     throw new Error('Failed to parse M3U playlist. The format may be invalid.');
   }
 
-  return result.items.map((item, index) => {
+  return result.items.filter(Boolean).map((item, index) => {
     let type: 'tv' | 'movie' | 'show' = 'tv';
     const groupTitle = item.group?.title?.toLowerCase() || '';
     const url = (item.url || '').toLowerCase();

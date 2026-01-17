@@ -68,7 +68,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     userError: null,
   });
 
-  // Effect to subscribe to Firebase auth state changes
+  // Effect to subscribe to Firebase auth state changes and handle anonymous sign-in
   useEffect(() => {
     if (!auth) { // If no Auth service instance, cannot determine user state
       setUserAuthState({ user: null, isUserLoading: false, userError: new Error("Auth service not provided.") });
@@ -78,7 +78,15 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     const unsubscribe = onAuthStateChanged(
       auth,
       (firebaseUser) => { // Auth state determined
-        setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
+        if (firebaseUser) {
+          // If we have a user (either from a previous session or anonymous sign-in), we are done loading.
+          setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
+        } else {
+          // If there is no user, initiate anonymous sign-in.
+          // isUserLoading remains true. onAuthStateChanged will be called again
+          // by the auth service once the anonymous sign-in completes.
+          initiateAnonymousSignIn(auth);
+        }
       },
       (error) => { // Auth listener error
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
@@ -87,14 +95,6 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     );
     return () => unsubscribe(); // Cleanup
   }, [auth]); // Depends on the auth instance
-
-  // Effect to handle automatic anonymous sign-in
-  useEffect(() => {
-    // When auth is initialized, not loading, and there's no user, sign in anonymously.
-    if (auth && !userAuthState.isUserLoading && !userAuthState.user) {
-      initiateAnonymousSignIn(auth);
-    }
-  }, [auth, userAuthState.isUserLoading, userAuthState.user]);
 
 
   // Memoize the context value

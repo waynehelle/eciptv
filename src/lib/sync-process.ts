@@ -31,10 +31,25 @@ export async function runContentSync(
     }
     const playlistDocRef = doc(firestore, 'playlistSources', playlistId);
     
-    const importedContent = importResult.content;
-    const channels = importedContent.filter(c => c.type === 'tv').length;
-    const movies = importedContent.filter(c => c.type === 'movie').length;
-    const shows = importedContent.filter(c => c.type === 'show').length;
+    // Sanitize incoming data to prevent stalls on invalid data.
+    const sanitizedContent = importResult.content.map(item => {
+        const sanitizedItem: ContentItem = {
+            id: String(item.id || ''),
+            playlistId: String(item.playlistId || ''),
+            type: ['tv', 'movie', 'show'].includes(item.type) ? item.type : 'tv',
+            title: String(item.title || 'Untitled'),
+            description: String(item.description || ''),
+            posterUrl: String(item.posterUrl || ''),
+            groupId: item.groupId ? String(item.groupId) : null,
+            originalGroupTitle: String(item.originalGroupTitle || 'Uncategorized'),
+        };
+        return sanitizedItem;
+    }).filter(item => item.id && item.playlistId); // Ensure basic IDs are present
+
+
+    const channels = sanitizedContent.filter(c => c.type === 'tv').length;
+    const movies = sanitizedContent.filter(c => c.type === 'movie').length;
+    const shows = sanitizedContent.filter(c => c.type === 'show').length;
 
     if (signal.aborted) throw new Error('Cancelled');
     const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
@@ -42,7 +57,7 @@ export async function runContentSync(
     if (signal.aborted) throw new Error('Cancelled');
     const oldDocs = oldContentSnapshot.docs;
 
-    const totalSteps = oldDocs.length + importedContent.length;
+    const totalSteps = oldDocs.length + sanitizedContent.length;
     let completedSteps = 0;
 
     const updateProgress = () => {
@@ -83,8 +98,8 @@ export async function runContentSync(
     
     if (signal.aborted) throw new Error('Cancelled');
     
-    if (importedContent.length > 0) {
-        await commitBatchesSequentially(importedContent, 'create');
+    if (sanitizedContent.length > 0) {
+        await commitBatchesSequentially(sanitizedContent, 'create');
     }
     
     if (signal.aborted) throw new Error('Cancelled');

@@ -46,6 +46,7 @@ export default function PlaylistsPage() {
   
   const [isReimportAlertOpen, setIsReimportAlertOpen] = useState(false);
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
+  const [isClearAllAlertOpen, setIsClearAllAlertOpen] = useState(false);
   const [playlistToActOn, setPlaylistToActOn] = useState<PlaylistSource | null>(null);
 
 
@@ -58,6 +59,46 @@ export default function PlaylistsPage() {
     setEditingPlaylist(null);
     setIsDialogOpen(false);
   };
+
+  const handleClearAllData = async () => {
+    if (!firestore) return;
+
+    toast({ title: 'Clearing all data...', description: 'This may take a few moments.' });
+
+    try {
+        // Abort any ongoing syncs
+        Object.values(syncControllers).forEach(controller => controller.abort());
+        setSyncControllers({});
+
+        const collectionsToClear = ['playlistSources', 'content', 'originalGroups', 'customGroups', 'groupMappings'];
+        
+        for (const collectionName of collectionsToClear) {
+            const collectionRef = collection(firestore, collectionName);
+            const snapshot = await getDocs(collectionRef);
+            if (snapshot.empty) continue;
+
+            const batchSize = 499;
+            for (let i = 0; i < snapshot.docs.length; i += batchSize) {
+                const batch = writeBatch(firestore);
+                const chunk = snapshot.docs.slice(i, i + batchSize);
+                chunk.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+            }
+        }
+        
+        toast({ title: 'Success!', description: 'All playlist, content, and group data has been cleared.' });
+
+    } catch (e: any) {
+        console.error('Error clearing all data:', e);
+        toast({
+            variant: 'destructive',
+            title: 'An error occurred',
+            description: e.message || 'Could not clear all data.',
+        });
+    } finally {
+        setIsClearAllAlertOpen(false);
+    }
+  }
 
   const runSync = async (playlist: PlaylistSource, controller: AbortController, previousStatus: PlaylistSource['status']) => {
     const playlistDocRef = doc(firestore!, 'playlistSources', playlist.id);
@@ -198,10 +239,16 @@ export default function PlaylistsPage() {
   return (
     <div className="space-y-8">
       <PageHeader title="Playlists" description="Manage your M3U and Xtream playlist sources.">
-        <Button onClick={() => handleOpenDialog()}>
-          <Plus className="mr-2 h-4 w-4" />
-          Import Playlist
-        </Button>
+        <div className="flex items-center gap-2">
+            <Button onClick={() => handleOpenDialog()}>
+              <Plus className="mr-2 h-4 w-4" />
+              Import Playlist
+            </Button>
+            <Button variant="destructive" onClick={() => setIsClearAllAlertOpen(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Clear All Data
+            </Button>
+        </div>
       </PageHeader>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -340,6 +387,24 @@ export default function PlaylistsPage() {
                 setPlaylistToActOn(null);
               }}>
               Confirm & Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={isClearAllAlertOpen} onOpenChange={setIsClearAllAlertOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+                This action will permanently delete ALL playlists, content, and associated groups from your database. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setIsClearAllAlertOpen(false)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              className={cn(buttonVariants({ variant: "destructive" }))}
+              onClick={handleClearAllData}>
+              Yes, delete everything
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

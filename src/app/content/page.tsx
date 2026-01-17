@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { RefreshCw, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { importPlaylist } from '../playlists/actions';
+import { importPlaylist } from '@/lib/importer';
 
 import { GroupedContentList } from './components/grouped-content-list';
 import type { PlaylistSource, ContentItem, CustomGroup, AgeRating } from '@/lib/types';

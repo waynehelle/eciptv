@@ -1,5 +1,3 @@
-'use server';
-
 import { parse } from 'iptv-playlist-parser';
 import type { PlaylistSource, ContentItem } from '@/lib/types';
 
@@ -147,7 +145,7 @@ export async function importPlaylist(playlist: PlaylistSource, signal?: AbortSig
   } catch (error: any) {
     console.error(`Import failed for playlist ${playlist.id}:`, error);
     // Rethrow abort errors so they can be caught by the caller
-    if (error.name === 'AbortError') {
+    if (error.name === 'AbortError' || error.message === 'Cancelled') {
         throw error;
     }
     return { success: false, error: error.message || 'An unknown error occurred during import.' };

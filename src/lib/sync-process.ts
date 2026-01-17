@@ -22,7 +22,7 @@ export interface SyncStats {
 export async function runContentSync(
   firestore: Firestore,
   playlistId: string,
-  importResult: { success: boolean; error?: string; content?: ContentItem[] },
+  importResult: { success: boolean; error?: string; content?: Omit<ContentItem, 'posterUrl'>[] },
   signal: AbortSignal
 ): Promise<SyncStats> {
     if (signal.aborted) throw new Error('Cancelled');
@@ -39,7 +39,6 @@ export async function runContentSync(
             type: ['tv', 'movie', 'show'].includes(item.type) ? item.type : 'tv',
             title: String(item.title || 'Untitled'),
             description: String(item.description || ''),
-            posterUrl: String(item.posterUrl || ''),
             groupId: item.groupId ? String(item.groupId) : null,
             originalGroupTitle: String(item.originalGroupTitle || 'Uncategorized'),
         };

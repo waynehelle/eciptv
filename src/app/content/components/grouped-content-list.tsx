@@ -10,12 +10,36 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import Image from 'next/image';
 import type { ContentItem } from '@/lib/types';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 interface GroupedContentListProps {
   content: ContentItem[];
   rowSelection: Record<string, boolean>;
   onRowSelectionChange: (updater: React.SetStateAction<Record<string, boolean>>) => void;
 }
+
+const getPlaceholder = (type: 'tv' | 'movie' | 'show', seed: string): string => {
+    let candidates: {id: string, imageUrl: string}[];
+    if (type === 'tv') {
+        candidates = PlaceHolderImages.filter(p => p.id.startsWith('channel-'));
+    } else if (type === 'movie') {
+        candidates = PlaceHolderImages.filter(p => p.id.startsWith('movie-'));
+    } else { // show
+        candidates = PlaceHolderImages.filter(p => p.id.startsWith('show-'));
+    }
+
+    if (candidates.length === 0) {
+        // Fallback if no specific placeholders are found
+        return `https://picsum.photos/seed/${seed}/400/600`;
+    }
+    
+    // Simple hash function to deterministically pick an image based on the seed
+    const hashCode = (s: string) => s.split('').reduce((a,b) => (((a << 5) - a) + b.charCodeAt(0))|0, 0)
+    const index = Math.abs(hashCode(seed)) % candidates.length;
+    
+    return candidates[index].imageUrl;
+}
+
 
 export function GroupedContentList({ content, rowSelection, onRowSelectionChange }: GroupedContentListProps) {
   const groupedContent = React.useMemo(() => {
@@ -97,7 +121,7 @@ export function GroupedContentList({ content, rowSelection, onRowSelectionChange
                         aria-label={`Select ${item.title}`}
                         />
                         <Image 
-                        src={item.posterUrl}
+                        src={getPlaceholder(item.type, item.id)}
                         alt={item.title}
                         width={40}
                         height={item.type === 'tv' ? 30 : 60}

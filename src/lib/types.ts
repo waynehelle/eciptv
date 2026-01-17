@@ -54,7 +54,6 @@ export type ContentItem = {
   type: 'tv' | 'movie' | 'show';
   title: string;
   description: string;
-  posterUrl: string;
   groupId: string | null;
   originalGroupTitle: string;
 };

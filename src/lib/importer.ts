@@ -1,41 +1,6 @@
 
 import { parse } from 'iptv-playlist-parser';
-import type { PlaylistSource, ContentItem } from '@/lib/types';
-import { PlaceHolderImages } from './placeholder-images';
-
-function isValidHttpUrl(string: string | undefined | null): boolean {
-    if (!string) return false;
-    let url;
-    try {
-        url = new URL(string);
-    } catch (_) {
-        return false;
-    }
-    return url.protocol === 'http:' || url.protocol === 'https:';
-}
-
-const getPlaceholder = (type: 'tv' | 'movie' | 'show', seed: string): string => {
-    let candidates: {id: string, imageUrl: string}[];
-    if (type === 'tv') {
-        candidates = PlaceHolderImages.filter(p => p.id.startsWith('channel-'));
-    } else if (type === 'movie') {
-        candidates = PlaceHolderImages.filter(p => p.id.startsWith('movie-'));
-    } else { // show
-        candidates = PlaceHolderImages.filter(p => p.id.startsWith('show-'));
-    }
-
-    if (candidates.length === 0) {
-        // Fallback if no specific placeholders are found
-        return `https://picsum.photos/seed/${seed}/400/600`;
-    }
-    
-    // Simple hash function to deterministically pick an image based on the seed
-    const hashCode = (s: string) => s.split('').reduce((a,b) => (((a << 5) - a) + b.charCodeAt(0))|0, 0)
-    const index = Math.abs(hashCode(seed)) % candidates.length;
-    
-    return candidates[index].imageUrl;
-}
-
+import type { ContentItem } from '@/lib/types';
 
 async function fetchData(url: string, options: RequestInit = {}): Promise<string> {
   const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
@@ -62,7 +27,7 @@ async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> 
     }
 }
 
-function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
+function parseM3u(playlistContent: string, playlistId: string): Omit<ContentItem, 'posterUrl'>[] {
   const result = parse(playlistContent);
   const videoExtensions = ['.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm'];
 
@@ -106,7 +71,6 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
     }
 
     const finalId = `${playlistId}_${safeId}`;
-    const poster = item.tvg?.logo;
     
     return {
       id: finalId,
@@ -114,14 +78,13 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
       type: type,
       title: item.name || 'Untitled',
       description: item.name || 'No description available.',
-      posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder(type, finalId),
       groupId: null,
       originalGroupTitle: item.group?.title || 'Uncategorized',
     };
   });
 }
 
-async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal): Promise<ContentItem[]> {
+async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal): Promise<Omit<ContentItem, 'posterUrl'>[]> {
   if (!playlist.host || !playlist.username || !playlist.password) {
     throw new Error('Missing Xtream Codes credentials');
   }
@@ -144,16 +107,14 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
 
   const liveStreamsResult = await fetchJson<any>(`${baseUrl}&action=get_live_streams`, { signal });
   const liveStreams = Array.isArray(liveStreamsResult) ? liveStreamsResult : [];
-  const channels: ContentItem[] = liveStreams.map(item => {
+  const channels: Omit<ContentItem, 'posterUrl'>[] = liveStreams.map(item => {
       const finalId = `${playlist.id}_${item.stream_id}`;
-      const poster = item.stream_icon;
       return {
         id: finalId,
         playlistId: playlist.id,
         type: 'tv',
         title: item.name || 'Untitled Channel',
         description: item.name || 'No description available.',
-        posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder('tv', finalId),
         groupId: null,
         originalGroupTitle: liveCategoryMap.get(item.category_id) || 'Uncategorized',
     }
@@ -161,16 +122,14 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
 
   const vodStreamsResult = await fetchJson<any>(`${baseUrl}&action=get_vod_streams`, { signal });
   const vodStreams = Array.isArray(vodStreamsResult) ? vodStreamsResult : [];
-  const movies: ContentItem[] = vodStreams.map(item => {
+  const movies: Omit<ContentItem, 'posterUrl'>[] = vodStreams.map(item => {
     const finalId = `${playlist.id}_${item.stream_id}`;
-    const poster = item.stream_icon;
     return {
         id: finalId,
         playlistId: playlist.id,
         type: 'movie',
         title: item.name || 'Untitled Movie',
         description: item.name || 'No description available.',
-        posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder('movie', finalId),
         groupId: null,
         originalGroupTitle: vodCategoryMap.get(item.category_id) || 'Uncategorized',
     }
@@ -178,16 +137,14 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
 
   const seriesStreamsResult = await fetchJson<any>(`${baseUrl}&action=get_series`, { signal });
   const seriesStreams = Array.isArray(seriesStreamsResult) ? seriesStreamsResult : [];
-  const shows: ContentItem[] = seriesStreams.map(item => {
+  const shows: Omit<ContentItem, 'posterUrl'>[] = seriesStreams.map(item => {
     const finalId = `${playlist.id}_${item.series_id}`;
-    const poster = item.cover;
     return {
         id: finalId,
         playlistId: playlist.id,
         type: 'show',
         title: item.name || 'Untitled Show',
         description: item.name || 'No description available.',
-        posterUrl: isValidHttpUrl(poster) ? poster! : getPlaceholder('show', finalId),
         groupId: null,
         originalGroupTitle: seriesCategoryMap.get(item.category_id) || 'Uncategorized',
     }
@@ -199,10 +156,10 @@ async function getXtreamContent(playlist: PlaylistSource, signal?: AbortSignal):
 export async function importPlaylist(playlist: PlaylistSource, signal?: AbortSignal): Promise<{
   success: boolean;
   error?: string;
-  content?: ContentItem[];
+  content?: Omit<ContentItem, 'posterUrl'>[];
 }> {
   try {
-    let content: ContentItem[] = [];
+    let content: Omit<ContentItem, 'posterUrl'>[] = [];
 
     if (playlist.type === 'm3u' && playlist.url) {
       const m3uContent = await fetchData(playlist.url, { signal });

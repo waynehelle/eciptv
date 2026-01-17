@@ -361,11 +361,6 @@
           "type": "string",
           "description": "A short description of the content."
         },
-        "posterUrl": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL for the content's poster image."
-        },
         "groupId": {
           "type": [
             "string",

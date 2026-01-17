@@ -59,14 +59,19 @@ export async function runContentSync(
 
     const totalSteps = oldDocs.length + sanitizedContent.length;
     let completedSteps = 0;
+    let lastReportedProgress = -1;
 
-    const updateProgress = () => {
+    const updateProgress = (force = false) => {
       if (signal.aborted) throw new Error('Cancelled');
       const progress = totalSteps > 0 ? Math.min(Math.round((completedSteps / totalSteps) * 100), 100) : 100;
-      setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
+      
+      if (force || progress >= lastReportedProgress + 5) {
+        setDocumentNonBlocking(playlistDocRef, { progress }, { merge: true });
+        lastReportedProgress = progress;
+      }
     };
     
-    updateProgress();
+    updateProgress(true);
 
     const batchSize = 499;
 

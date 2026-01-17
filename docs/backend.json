@@ -1,0 +1,425 @@
+{
+  "entities": {
+    "PlaylistSource": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PlaylistSource",
+      "type": "object",
+      "description": "Represents the source of an IPTV playlist (e.g., URL or uploaded file).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the playlist source."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the playlist source."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the playlist source (if applicable).",
+          "format": "uri"
+        },
+        "filePath": {
+          "type": "string",
+          "description": "File path of the uploaded playlist source (if applicable)."
+        },
+        "lastImported": {
+          "type": "string",
+          "description": "Timestamp of the last successful import from this source.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "OriginalGroup": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OriginalGroup",
+      "type": "object",
+      "description": "Represents a group as defined in the original M3U playlist.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the original group."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the original group as extracted from the playlist."
+        },
+        "playlistSourceId": {
+          "type": "string",
+          "description": "Reference to PlaylistSource. (Relationship: PlaylistSource 1:N OriginalGroup)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "playlistSourceId"
+      ]
+    },
+    "CustomGroup": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CustomGroup",
+      "type": "object",
+      "description": "Represents a custom group created by the administrator to organize content.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the custom group."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the custom group."
+        },
+        "kind": {
+          "type": "string",
+          "description": "The type of content in this group (e.g., 'tv', 'movie', 'show')."
+        },
+        "ageRating": {
+          "type": "string",
+          "description": "The age rating assigned to this custom group (e.g., 'JUNIOR', 'TODDLER', 'KIDS', 'TEEN', 'ADULT')."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "ageRating"
+      ]
+    },
+    "GroupMapping": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "GroupMapping",
+      "type": "object",
+      "description": "Represents the mapping between original groups and custom groups.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the group mapping."
+        },
+        "originalGroupId": {
+          "type": "string",
+          "description": "Reference to OriginalGroup. (Relationship: OriginalGroup 1:N GroupMapping)"
+        },
+        "customGroupId": {
+          "type": "string",
+          "description": "Reference to CustomGroup. (Relationship: CustomGroup 1:N GroupMapping)"
+        }
+      },
+      "required": [
+        "id",
+        "originalGroupId",
+        "customGroupId"
+      ]
+    },
+    "Package": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Package",
+      "type": "object",
+      "description": "Represents a package of content (e.g., TV package, Movie package).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the package."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the package."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the package."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Indicates whether the package is enabled."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "enabled"
+      ]
+    },
+    "PackageGroup": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PackageGroup",
+      "type": "object",
+      "description": "Represents the association between a package and a custom group.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the package group."
+        },
+        "packageId": {
+          "type": "string",
+          "description": "Reference to Package. (Relationship: Package 1:N PackageGroup)"
+        },
+        "customGroupId": {
+          "type": "string",
+          "description": "Reference to CustomGroup. (Relationship: CustomGroup 1:N PackageGroup)"
+        }
+      },
+      "required": [
+        "id",
+        "packageId",
+        "customGroupId"
+      ]
+    },
+    "UserAccount": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserAccount",
+      "type": "object",
+      "description": "Represents a user account.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user account."
+        },
+        "username": {
+          "type": "string",
+          "description": "Username of the user account."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user account.",
+          "format": "email"
+        },
+        "blocked": {
+          "type": "boolean",
+          "description": "Indicates whether the user is blocked from accessing content."
+        },
+        "profilePin": {
+          "type": "string",
+          "description": "PIN for user profiles (optional, use with caution and proper encryption)."
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "blocked"
+      ]
+    },
+    "UserPackage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserPackage",
+      "type": "object",
+      "description": "Represents the association between a user and a package.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user package."
+        },
+        "userAccountId": {
+          "type": "string",
+          "description": "Reference to UserAccount. (Relationship: UserAccount 1:N UserPackage)"
+        },
+        "packageId": {
+          "type": "string",
+          "description": "Reference to Package. (Relationship: Package 1:N UserPackage)"
+        }
+      },
+      "required": [
+        "id",
+        "userAccountId",
+        "packageId"
+      ]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user profile with age group and optional PIN.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile."
+        },
+        "userAccountId": {
+          "type": "string",
+          "description": "Reference to UserAccount. (Relationship: UserAccount 1:N UserProfile)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the user profile."
+        },
+        "ageGroup": {
+          "type": "string",
+          "description": "The age group for this profile (e.g., 'JUNIOR', 'TODDLER', 'KIDS', 'TEEN', 'ADULT')."
+        }
+      },
+      "required": [
+        "id",
+        "userAccountId",
+        "name",
+        "ageGroup"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/playlistSources/{playlistSourceId}",
+        "definition": {
+          "entityName": "PlaylistSource",
+          "schema": {
+            "$ref": "#/backend/entities/PlaylistSource"
+          },
+          "description": "Stores IPTV playlist sources (M3U files or URLs).",
+          "params": [
+            {
+              "name": "playlistSourceId",
+              "description": "Unique identifier for the playlist source."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/originalGroups/{originalGroupId}",
+        "definition": {
+          "entityName": "OriginalGroup",
+          "schema": {
+            "$ref": "#/backend/entities/OriginalGroup"
+          },
+          "description": "Stores original groups extracted from M3U playlists.",
+          "params": [
+            {
+              "name": "originalGroupId",
+              "description": "Unique identifier for the original group."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/customGroups/{customGroupId}",
+        "definition": {
+          "entityName": "CustomGroup",
+          "schema": {
+            "$ref": "#/backend/entities/CustomGroup"
+          },
+          "description": "Stores custom groups created by administrators.",
+          "params": [
+            {
+              "name": "customGroupId",
+              "description": "Unique identifier for the custom group."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/groupMappings/{groupMappingId}",
+        "definition": {
+          "entityName": "GroupMapping",
+          "schema": {
+            "$ref": "#/backend/entities/GroupMapping"
+          },
+          "description": "Stores mappings between original groups and custom groups.",
+          "params": [
+            {
+              "name": "groupMappingId",
+              "description": "Unique identifier for the group mapping."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/packages/{packageId}",
+        "definition": {
+          "entityName": "Package",
+          "schema": {
+            "$ref": "#/backend/entities/Package"
+          },
+          "description": "Stores packages of content (TV, Movies, Shows).",
+          "params": [
+            {
+              "name": "packageId",
+              "description": "Unique identifier for the package."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/packageGroups/{packageGroupId}",
+        "definition": {
+          "entityName": "PackageGroup",
+          "schema": {
+            "$ref": "#/backend/entities/PackageGroup"
+          },
+          "description": "Stores associations between packages and custom groups.",
+          "params": [
+            {
+              "name": "packageGroupId",
+              "description": "Unique identifier for the package group."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userAccountId}",
+        "definition": {
+          "entityName": "UserAccount",
+          "schema": {
+            "$ref": "#/backend/entities/UserAccount"
+          },
+          "description": "Stores user account information.",
+          "params": [
+            {
+              "name": "userAccountId",
+              "description": "Unique identifier for the user account."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userAccountId}/userPackages/{userPackageId}",
+        "definition": {
+          "entityName": "UserPackage",
+          "schema": {
+            "$ref": "#/backend/entities/UserPackage"
+          },
+          "description": "Stores associations between users and packages.",
+          "params": [
+            {
+              "name": "userAccountId",
+              "description": "Unique identifier for the user account."
+            },
+            {
+              "name": "userPackageId",
+              "description": "Unique identifier for the user package."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userAccountId}/userProfiles/{userProfileId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information.",
+          "params": [
+            {
+              "name": "userAccountId",
+              "description": "Unique identifier for the user account."
+            },
+            {
+              "name": "userProfileId",
+              "description": "Unique identifier for the user profile."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore structure is designed to support the StreamWeaver application, focusing on secure and scalable data management for IPTV content, custom groups, packages, user accounts, and profiles. The design emphasizes authorization independence by denormalizing access control data where necessary, and structural segregation to ensure consistent security postures within collections.\n\n*   **Authorization Independence:** User-specific data is stored under `/users/{userId}` to directly tie data ownership to the authenticated user, avoiding the need for complex `get()` calls in security rules. The `members` map in collaborative data structures is denormalized to avoid hierarchical dependencies.\n*   **Structural Segregation:** Different types of data (e.g., public vs. private) are stored in separate collections to avoid mixing security requirements. User-specific data is segregated under the `/users/{userId}` collection. Admin-controlled data (packages, custom groups) are separated from user data.\n*   **Access Modeling:**  Path-based ownership is used for user-owned data. Membership maps are used for collaborative data.\n*   **QAPs (Queryability and Performance):** Segregation allows for efficient listing of content based on user roles and package assignments. Denormalization of authorization data ensures that list operations do not require complex server-side filtering.\n*   **Invariants:** The structure supports invariants by enforcing ownership via path structure, and allowing for denormalized copies of data to maintain consistency across related documents. Timestamps can be added to documents to track creation and modification times, facilitating data integrity.\n\nThis design promotes clear and maintainable security rules, as access control logic is simplified by the structure itself. The structure facilitates efficient querying and data retrieval for the StreamWeaver application's core features."
+  }
+}

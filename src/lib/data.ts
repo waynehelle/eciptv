@@ -14,8 +14,8 @@ export const packages: Package[] = [
 ];
 
 export const playlists: PlaylistSource[] = [
-    { id: 'pl_1', name: 'Main Provider', url: 'https://iptv-provider.com/playlist.m3u', lastImported: '2024-07-28 10:00 UTC', status: 'success', channelCount: 120, movieCount: 450, showCount: 80 },
-    { id: 'pl_2', name: 'Backup Source', url: 'https://another-provider.net/main.m3u', lastImported: '2024-07-28 11:30 UTC', status: 'failed', channelCount: 0, movieCount: 0, showCount: 0 },
+    { id: 'pl_1', name: 'Main Provider', type: 'm3u', url: 'https://iptv-provider.com/playlist.m3u', lastImported: '2024-07-28 10:00 UTC', status: 'success', channelCount: 120, movieCount: 450, showCount: 80 },
+    { id: 'pl_2', name: 'Backup Source', type: 'm3u', url: 'https://another-provider.net/main.m3u', lastImported: '2024-07-28 11:30 UTC', status: 'failed', channelCount: 0, movieCount: 0, showCount: 0 },
 ];
 
 export const originalGroups: OriginalGroup[] = [

@@ -76,7 +76,7 @@ export default function PlaylistsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Playlists" description="Manage your M3U playlist sources.">
+      <PageHeader title="Playlists" description="Manage your M3U and Xtream playlist sources.">
         <Button onClick={() => handleOpenDialog()}>
           <Plus className="mr-2 h-4 w-4" />
           Import Playlist
@@ -89,7 +89,9 @@ export default function PlaylistsPage() {
             <CardHeader className="flex flex-row items-start justify-between">
               <div>
                 <CardTitle className="font-headline text-lg">{playlist.name}</CardTitle>
-                <CardDescription className="truncate text-xs">{playlist.url}</CardDescription>
+                <CardDescription className="text-xs capitalize">
+                  {playlist.type === 'm3u' ? 'M3U Playlist' : 'Xtream Codes'}
+                </CardDescription>
               </div>
                <DropdownMenu>
                 <DropdownMenuTrigger asChild>

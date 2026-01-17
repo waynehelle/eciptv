@@ -20,7 +20,11 @@ export type UserProfile = {
 export type PlaylistSource = {
   id: string;
   name: string;
-  url: string;
+  type: 'm3u' | 'xtream';
+  url?: string;
+  host?: string;
+  username?: string;
+  password?: string;
   lastImported: string;
   status: 'success' | 'failed' | 'pending';
   channelCount: number;

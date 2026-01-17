@@ -28,6 +28,10 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
   const result = parse(playlistContent);
   const videoExtensions = ['.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm'];
 
+  if (!result || !Array.isArray(result.items)) {
+    throw new Error('Failed to parse M3U playlist. The format may be invalid.');
+  }
+
   return result.items.map((item, index) => {
     let type: 'tv' | 'movie' | 'show' = 'tv';
     const groupTitle = item.group.title?.toLowerCase() || '';
@@ -54,12 +58,12 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
     }
     
     return {
-      id: `${playlistId}_${item.tvg.id || item.url || index}`,
+      id: `${playlistId}_${item.tvg?.id || item.url || index}`,
       playlistId: playlistId,
       type: type,
       title: item.name || 'Untitled',
       description: item.name || 'No description available.',
-      posterUrl: item.tvg.logo || `https://picsum.photos/seed/${playlistId}${index}/400/600`,
+      posterUrl: item.tvg?.logo || `https://picsum.photos/seed/${playlistId}${index}/400/600`,
       groupId: null,
       originalGroupTitle: item.group.title || 'Uncategorized',
     };

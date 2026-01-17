@@ -43,8 +43,8 @@ export function RecommendationsForm({ users, contentCatalog, customGroups }: Rec
 
     try {
       const result = await generateRecommendations({
-        viewingHistory: ['mov_2'], // Mock viewing history
-        assignedPackages: user.assignedPackageIds,
+        viewingHistory: [],
+        assignedPackages: user.assignedPackageIds || [],
         userPreferences: preferences,
         contentCatalog: contentCatalog.map(c => ({...c, groupId: c.groupId || ''})),
         customGroups: customGroups.map(g => ({...g, name: g.name || '', id: g.id || '', ageRating: g.ageRating || 'ADULT' })),

@@ -1,3 +1,4 @@
+
 export type AgeRating = 'JUNIOR' | 'TODDLER' | 'KIDS' | 'TEEN' | 'ADULT';
 
 export type UserAccount = {
@@ -5,7 +6,7 @@ export type UserAccount = {
   name: string;
   email: string;
   status: 'active' | 'blocked';
-  assignedPackageIds: string[];
+  assignedPackageIds?: string[];
   lastSeen: string;
   avatarUrl: string;
 };

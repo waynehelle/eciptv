@@ -1,3 +1,4 @@
+
 import { parse } from 'iptv-playlist-parser';
 import type { PlaylistSource, ContentItem } from '@/lib/types';
 
@@ -34,8 +35,8 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
 
   return result.items.map((item, index) => {
     let type: 'tv' | 'movie' | 'show' = 'tv';
-    const groupTitle = item.group.title?.toLowerCase() || '';
-    const url = item.url.toLowerCase();
+    const groupTitle = item.group?.title?.toLowerCase() || '';
+    const url = (item.url || '').toLowerCase();
     const name = item.name || '';
 
     // 1. Check group title first, as it's often the most reliable indicator.
@@ -65,7 +66,7 @@ function parseM3u(playlistContent: string, playlistId: string): ContentItem[] {
       description: item.name || 'No description available.',
       posterUrl: item.tvg?.logo || `https://picsum.photos/seed/${playlistId}${index}/400/600`,
       groupId: null,
-      originalGroupTitle: item.group.title || 'Uncategorized',
+      originalGroupTitle: item.group?.title || 'Uncategorized',
     };
   });
 }

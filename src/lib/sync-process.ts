@@ -45,75 +45,67 @@ export async function runContentSync(
             originalGroupTitle: String(item.originalGroupTitle || 'Uncategorized'),
         };
         return sanitizedItem;
-    }).filter(item => item.id && item.playlistId); // Ensure basic IDs are present
+    }).filter(item => item.id && item.playlistId);
 
 
     const channels = sanitizedContent.filter(c => c.type === 'tv').length;
     const movies = sanitizedContent.filter(c => c.type === 'movie').length;
     const shows = sanitizedContent.filter(c => c.type === 'show').length;
 
+    // Helper to update progress. We make this blocking to avoid race conditions
+    // on the single playlist document, but we'll call it infrequently.
+    const updateProgress = async (progress: number) => {
+        if (signal.aborted) return; // Don't try to update if cancelled
+        try {
+            await setDoc(playlistDocRef, { progress }, { merge: true });
+        } catch (e) {
+            // It's not critical if a progress update fails, so we just log a warning.
+            console.warn("Could not update progress", e);
+        }
+    }
+    
+    await updateProgress(0);
+
     if (signal.aborted) throw new Error('Cancelled');
     const oldContentQuery = query(collection(firestore, 'content'), where('playlistId', '==', playlistId));
     const oldContentSnapshot = await getDocs(oldContentQuery);
     if (signal.aborted) throw new Error('Cancelled');
-    const oldDocs = oldContentSnapshot.docs;
-
-    const totalSteps = oldDocs.length + sanitizedContent.length;
-    let completedSteps = 0;
-    let lastReportedProgress = -1;
-
-    const updateProgress = async (force = false) => {
-      if (signal.aborted) throw new Error('Cancelled');
-      const progress = totalSteps > 0 ? Math.min(Math.round((completedSteps / totalSteps) * 100), 100) : 100;
-      
-      if (force || progress >= lastReportedProgress + 5) {
-        try {
-            await setDoc(playlistDocRef, { progress }, { merge: true });
-        } catch (e) {
-            console.warn("Could not update progress", e);
-        }
-        lastReportedProgress = progress;
-      }
-    };
     
-    await updateProgress(true);
+    await updateProgress(10); // Deletion starts
 
+    // Deletions in parallel batches
     const batchSize = 499;
-
-    const commitBatchesSequentially = async (docList: any[], operation: 'delete' | 'create') => {
-        for (let i = 0; i < docList.length; i += batchSize) {
-            if (signal.aborted) throw new Error('Cancelled');
-            const batch = writeBatch(firestore);
-            const chunk = docList.slice(i, i + batchSize);
-
-            if (operation === 'delete') {
-                chunk.forEach(d => batch.delete(d.ref));
-            } else { // create
-                chunk.forEach(item => {
-                    const contentDocRef = doc(firestore, 'content', item.id);
-                    batch.set(contentDocRef, item);
-                });
-            }
-            
-            await batch.commit();
-            completedSteps += chunk.length;
-            await updateProgress();
-        }
-    };
-
-
-    if (oldDocs.length > 0) {
-        await commitBatchesSequentially(oldDocs, 'delete');
+    const deletePromises: Promise<void>[] = [];
+    const oldDocs = oldContentSnapshot.docs;
+    for (let i = 0; i < oldDocs.length; i += batchSize) {
+        if (signal.aborted) throw new Error('Cancelled');
+        const batch = writeBatch(firestore);
+        const chunk = oldDocs.slice(i, i + batchSize);
+        chunk.forEach(d => batch.delete(d.ref));
+        deletePromises.push(batch.commit());
     }
+    await Promise.all(deletePromises);
     
     if (signal.aborted) throw new Error('Cancelled');
-    
-    if (sanitizedContent.length > 0) {
-        await commitBatchesSequentially(sanitizedContent, 'create');
+    await updateProgress(50); // Deletion finished, creation starts
+
+    // Creations in parallel batches
+    const createPromises: Promise<void>[] = [];
+    for (let i = 0; i < sanitizedContent.length; i += batchSize) {
+        if (signal.aborted) throw new Error('Cancelled');
+        const batch = writeBatch(firestore);
+        const chunk = sanitizedContent.slice(i, i + batchSize);
+        chunk.forEach(item => {
+            const contentDocRef = doc(firestore, 'content', item.id);
+            batch.set(contentDocRef, item);
+        });
+        createPromises.push(batch.commit());
     }
-    
+    await Promise.all(createPromises);
+
     if (signal.aborted) throw new Error('Cancelled');
 
+    // Final blocking update for completion status
     await setDoc(playlistDocRef, {
         status: 'success',
         lastImported: new Date().toLocaleString(),
@@ -123,8 +115,8 @@ export async function runContentSync(
         progress: 100,
     }, { merge: true });
 
+    // Clean up progress bar after a short delay (non-blocking)
     setTimeout(() => {
-        // This final update can be non-blocking as it's just for cleanup
         setDocumentNonBlocking(playlistDocRef, { progress: null }, { merge: true });
     }, 2000);
 
